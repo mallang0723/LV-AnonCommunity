@@ -88,7 +88,7 @@ export function createInjector({ service, anon, log = () => {}, now = () => Date
                     out.splice(at, 0, { role: 'system', content: material.text });
                     for (const b of breakdown) if (b.messageIndex >= at) b.messageIndex++;
                     breakdown.push({ messageIndex: at, name: '게시판 소재' });
-                    anon.markUsed(userId, chatId);
+                    if (!ctx.isDryRun) anon.markUsed(userId, chatId);
                 }
             }
             if (!breakdown.length && out.length === messages.length && out.every((m, i) => m.content === messages[i].content)) return untouched();

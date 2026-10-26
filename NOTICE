@@ -29,7 +29,8 @@
      extension/ui.css      sha256 6fe45563b99e54a140e801ae578bb9432ee059e352cd0d6d95db539f30d62124
      extension/theme.css   sha256 d430d75dbab22b7e28ea9acfdd233cfaccbd41500cad200a2068c66431f676e3
    Tests under tests/upstream/ are copies of the originals' test-{ledger,scenes,recall,vectors,details,dialogue-provenance}.cjs
-   with only the require() path changed.
+   with only the require() path changed, plus tests/upstream/fixtures/chat-app.html (test data used by test-dialogue-provenance.cjs).
+   tests/fake-model.js adapts the answer scripts (ledgerReply, sceneReply and the prompt recognition) of the originals' tests/fake-llm.mjs.
    memory-module/lib/service.cjs (Marinara engine glue) is NOT copied: src/memory/service.js is a rewrite for Lumiverse
    that keeps its logic (batching, retries, scene/chapter/arc order, recall) and replaces the engine, file and server parts.
 

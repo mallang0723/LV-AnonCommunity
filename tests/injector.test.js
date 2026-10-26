@@ -182,7 +182,7 @@ test('board material: spent after a good reply, kept after a failed one', async 
 test('board material works without the memory module (memory off)', async () => {
     const e = await ready({ n: 9 });
     e.um.setChatEnabled('chat-a', false);
-    e.anon.set(U, 'chat-a', { text: '[게시판 소재] x', ids: [] });
+    e.anon.set(U, 'chat-a', { auto: '[게시판 소재] x', ids: [] });
     const out = await e.f.intercept(e.prompt(), { generationType: 'normal' });
     assert.equal(out.messages.filter(m => String(m.content).startsWith('[게시판 소재')).length, 1);
     assert.equal(markerCount(out.messages), 0);

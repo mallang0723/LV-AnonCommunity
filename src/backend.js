@@ -25,7 +25,7 @@ export function start(api, options = {}) {
     const host = createHostAdapter(api, { log });
     const service = createMemoryService({ host, store, log, tunables: options.tunables || {} });
     const router = createRouter();
-    const anon = createAnonBackend({ log });
+    const anon = createAnonBackend({ log, store, notify: (userId, msg) => api.sendToFrontend(msg, userId) });
     const disposers = [];
     const timers = new Set();
 
@@ -76,7 +76,7 @@ export function start(api, options = {}) {
             offEnded = api.on('GENERATION_ENDED', (payload, userId) => {
                 try {
                     if (!payload || typeof payload.chatId !== 'string' || !userId) return;
-                    anon.afterReply(userId, payload.chatId, { error: payload.error });
+                    if (!payload.generationType || payload.generationType === 'normal') anon.afterReply(userId, payload.chatId, { error: payload.error });
                     if (payload.error) return;
                     if (payload.generationType === 'impersonate' || payload.generationType === 'quiet') return;
                     const um = service.forUser(userId);
