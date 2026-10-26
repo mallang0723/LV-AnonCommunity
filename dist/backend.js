@@ -5530,7 +5530,8 @@ function createInjector({ service, anon, log = () => {}, now = () => Date.now() 
             if (b.messageIndex >= at)
               b.messageIndex++;
           breakdown.push({ messageIndex: at, name: "\uAC8C\uC2DC\uD310 \uC18C\uC7AC" });
-          anon.markUsed(userId, chatId);
+          if (!ctx.isDryRun)
+            anon.markUsed(userId, chatId);
         }
       }
       if (!breakdown.length && out.length === messages.length && out.every((m, i) => m.content === messages[i].content))
@@ -6098,7 +6099,7 @@ function registerApi(router, service) {
 }
 
 // src/anon/backend.js
-function createAnonBackend({ log = () => {} } = {}) {
+function createAnonBackend({ log = () => {}, store = null, notify = () => {} } = {}) {
   const pending = new Map;
   const key = (userId, chatId) => `${userId}\x00${chatId}`;
   const need = (userId, chatId) => {
@@ -6107,42 +6108,86 @@ function createAnonBackend({ log = () => {} } = {}) {
     if (typeof chatId !== "string" || !chatId)
       throw new Error("chatId required");
   };
-  function set(userId, chatId, { text = "", ids = [] } = {}) {
+  const clip = (v) => String(v || "").trim().slice(0, 60000);
+  function set(userId, chatId, { pinned = "", auto = "", text = "", ids = [] } = {}) {
     need(userId, chatId);
-    const t = String(text || "").trim().slice(0, 60000);
-    if (!t) {
+    const p = clip(pinned), a = clip(auto || text);
+    if (!p && !a) {
       pending.delete(key(userId, chatId));
       return { pending: false };
     }
-    pending.set(key(userId, chatId), { text: t, ids: Array.isArray(ids) ? ids.map(String).slice(0, 200) : [], at: Date.now(), used: false });
-    return { pending: true, chars: t.length };
+    pending.set(key(userId, chatId), { pinned: p, auto: a, ids: Array.isArray(ids) ? ids.map(String).slice(0, 200) : [], at: Date.now(), used: false });
+    return { pending: true, chars: (p + a).length };
   }
-  const peek = (userId, chatId) => pending.get(key(userId, chatId)) || null;
+  function peek(userId, chatId) {
+    const m = pending.get(key(userId, chatId));
+    if (!m)
+      return null;
+    return { text: [m.pinned, m.auto].filter(Boolean).join(`
+
+`), ids: m.ids, used: m.used, pinned: !!m.pinned };
+  }
   const markUsed = (userId, chatId) => {
-    const p = pending.get(key(userId, chatId));
-    if (p)
-      p.used = true;
+    const m = pending.get(key(userId, chatId));
+    if (m)
+      m.used = true;
   };
   function afterReply(userId, chatId, { error } = {}) {
-    const p = pending.get(key(userId, chatId));
-    if (p?.used && !error) {
-      pending.delete(key(userId, chatId));
-      log(`board material used for ${chatId}`);
-      return true;
+    const m = pending.get(key(userId, chatId));
+    if (!m?.used)
+      return false;
+    if (error) {
+      m.used = false;
+      return false;
     }
-    if (p?.used && error)
-      p.used = false;
-    return false;
+    const ids = m.ids;
+    m.auto = "";
+    m.ids = [];
+    m.used = false;
+    if (!m.pinned)
+      pending.delete(key(userId, chatId));
+    log(`board material used for ${chatId}`);
+    try {
+      notify(userId, { event: "rp-material-used", chatId, ids });
+    } catch {}
+    return true;
   }
   const clear = (userId, chatId) => pending.delete(key(userId, chatId));
+  const KEYS = { anonymousCommunityV2: "anon/state.json", anonymousCommunityV1: "anon/state.v1.json" };
+  async function storageGet(userId) {
+    if (!store)
+      throw new Error("store missing");
+    const out = {};
+    for (const [name, file] of Object.entries(KEYS)) {
+      const v = await store.getJson(userId, file, undefined);
+      if (v !== undefined && v !== null)
+        out[name] = v;
+    }
+    return out;
+  }
+  async function storagePatch(userId, patch) {
+    if (!store)
+      throw new Error("store missing");
+    if (!patch || typeof patch !== "object" || Array.isArray(patch))
+      throw new Error("patch must be an object");
+    for (const [name, value] of Object.entries(patch)) {
+      const file = KEYS[name];
+      if (!file)
+        throw new Error(`unknown storage key ${name}`);
+      await store.setJson(userId, file, value, { immediate: true });
+    }
+    return { ok: true };
+  }
   function registerRoutes(router) {
     router.add("POST", "anon/rp-material", ({ userId, body }) => set(userId, String(body?.chatId || ""), body));
     router.add("GET", "anon/rp-material/:chatId", ({ userId, params }) => {
-      const p = peek(userId, params.chatId);
-      return { pending: !!p, chars: p?.text.length || 0, ids: p?.ids || [], used: !!p?.used };
+      const m = peek(userId, params.chatId);
+      return { pending: !!m, chars: m?.text.length || 0, ids: m?.ids || [], used: !!m?.used };
     });
+    router.add("GET", "anon/storage", ({ userId }) => storageGet(userId));
+    router.add("POST", "anon/storage", ({ userId, body }) => storagePatch(userId, body?.patch));
   }
-  return { set, peek, markUsed, afterReply, clear, registerRoutes, size: () => pending.size };
+  return { set, peek, markUsed, afterReply, clear, registerRoutes, storageGet, storagePatch, size: () => pending.size };
 }
 
 // src/backend.js
@@ -6163,7 +6208,7 @@ function start(api, options = {}) {
   const host = createHostAdapter(api, { log });
   const service = createMemoryService({ host, store, log, tunables: options.tunables || {} });
   const router = createRouter();
-  const anon = createAnonBackend({ log });
+  const anon = createAnonBackend({ log, store, notify: (userId, msg) => api.sendToFrontend(msg, userId) });
   const disposers = [];
   const timers = new Set;
   registerHostRoutes(router, host, { log });
@@ -6221,7 +6266,8 @@ function start(api, options = {}) {
         try {
           if (!payload || typeof payload.chatId !== "string" || !userId)
             return;
-          anon.afterReply(userId, payload.chatId, { error: payload.error });
+          if (!payload.generationType || payload.generationType === "normal")
+            anon.afterReply(userId, payload.chatId, { error: payload.error });
           if (payload.error)
             return;
           if (payload.generationType === "impersonate" || payload.generationType === "quiet")
