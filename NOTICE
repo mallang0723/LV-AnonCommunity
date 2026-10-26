@@ -1,0 +1,35 @@
+익명 커뮤니티 + 기억 서재 (Lumiverse) — 원저작물 고지 / Attribution notice
+
+원 공유글 기준 MIT, 개인용 비공개 포팅.
+(Both originals are shared as MIT on the community post where they were published. This is a personal, private port.)
+
+원작자 / Original author: tlsiddl
+
+1) 익명 커뮤니티 (anon community)
+   Repository : https://github.com/tlsiddl/marinara-anon-community
+   Commit     : af7bf64ccc013ec689bc8f749014d4454e12a05a  (manifest 2.3.56)
+   Used files : extension.js  sha256 3e5c5a232789d87a77e7aa1ed789afa0cece928d74ea3103cf2ab2cc0d2a19e3
+   이 저장소(GitHub)에는 LICENSE 파일이 없습니다. 원 공유글의 MIT 표기와 저장소 소유자(관리자)의 개인용·비공개 이식 승인에 따라
+   옮겼고, 재배포하지 않습니다. 공개 전환은 별도 결정입니다.
+   The upstream GitHub repository has no LICENSE file. It was ported on the basis of the MIT notice in the original
+   community post and the repository owner's approval for a personal, private port. It is not redistributed.
+
+2) 기억 서재 (marinara-memory-module)
+   Repository : https://github.com/tlsiddl/marinara-memory-module
+   Commit     : 3b12f818c1bef52444141505482a94d230fbd3be  (runtime 0.10.4 / manifest 0.10.3)
+   License    : MIT, Copyright (c) 2026 tlsiddl  (LICENSE-memory-module.MIT)
+   Used files (byte-identical copies; `npm run verify:original` checks the SHA-256 pins):
+     memory-module/lib/ledger.cjs   sha256 ec3f0dff6eda390de666da7e2a1ec3a82dc373094bb857312d3981d31f4ec543
+     memory-module/lib/scenes.cjs   sha256 a7a35031103308e79db2b5a78cf479eae1ff0e8f5049bcb65dbc5d2a5b24be94
+     memory-module/lib/recall.cjs   sha256 0a9403102871b888afe98b56aae16a7e4d73ac0de81658095c8c6ea525544fa2
+     memory-module/lib/vectors.cjs  sha256 87e898a02bfe08d7cc79bab9279f0544ccb3a2de282313f66d80ddc8afd7b919
+     memory-module/lib/speakers.cjs sha256 b0bd314b8d1ff2bf787638320552bdfa3dc18954be30c65d8077af9090e1d3c4
+   Tests under tests/upstream/ are copies of the originals' test-{ledger,scenes,recall,vectors,details,dialogue-provenance}.cjs
+   with only the require() path changed.
+   memory-module/lib/service.cjs (Marinara engine glue) is NOT copied: src/memory/service.js is a rewrite for Lumiverse
+   that keeps its logic (batching, retries, scene/chapter/arc order, recall) and replaces the engine, file and server parts.
+
+이 저장소는 위 원작을 Lumiverse(Spindle) 확장으로 옮긴 비공식 개인 이식판입니다. 원작자, Lumiverse, Marinara 와 관계가 없고
+원작에 대한 소유권을 주장하지 않습니다. 원작에 대한 모든 권리는 원작자에게 있습니다.
+This is an unofficial personal port. It is not affiliated with or endorsed by the original author, Lumiverse or Marinara,
+and makes no ownership claim over the original work.
