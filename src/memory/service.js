@@ -174,7 +174,7 @@ export function createMemoryService({ host, store, log = () => {}, now = () => D
         return users.get(userId);
     };
     const dropRendered = chatId => renderedCache.delete(chatId);
-    return { forUser, renderedCache, dropRendered, T, store, host, VERSION };
+    return { forUser, renderedCache, dropRendered, T, store, host, VERSION, users };
 
     function makeUser(userId) {
         const keys = {
@@ -699,7 +699,7 @@ export function createMemoryService({ host, store, log = () => {}, now = () => D
                     log(`chat ${chatId}: ${job.cancel ? `stopped (${job.cancelReason || 'stop'})` : job.error}`);
                 } finally {
                     job.finishedAt = new Date().toISOString();
-                    renderedCache.delete(chatId);
+                    await rendered(chatId).catch(() => renderedCache.delete(chatId));
                     await flush().catch(() => {});
                 }
             });
@@ -756,7 +756,7 @@ export function createMemoryService({ host, store, log = () => {}, now = () => D
                 } finally {
                     job.stage = null;
                     job.finishedAt = new Date().toISOString();
-                    renderedCache.delete(chatId);
+                    await rendered(chatId).catch(() => renderedCache.delete(chatId));
                     await flush().catch(() => {});
                 }
             });
@@ -784,7 +784,7 @@ export function createMemoryService({ host, store, log = () => {}, now = () => D
                 } finally {
                     job.stage = null;
                     job.finishedAt = new Date().toISOString();
-                    renderedCache.delete(chatId);
+                    await rendered(chatId).catch(() => renderedCache.delete(chatId));
                     await flush().catch(() => {});
                 }
             });
@@ -813,7 +813,7 @@ export function createMemoryService({ host, store, log = () => {}, now = () => D
                 } finally {
                     job.stage = null;
                     job.finishedAt = new Date().toISOString();
-                    renderedCache.delete(chatId);
+                    await rendered(chatId).catch(() => renderedCache.delete(chatId));
                     await flush().catch(() => {});
                 }
             });
