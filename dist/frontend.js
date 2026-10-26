@@ -154,9 +154,56 @@ function createMarinara(link, { onCleanup } = {}) {
 }
 
 // src/styles.generated.js
-var ANON_OVERRIDES = `/* anon community: overrides appended after the original sheet (inside its shadow root) */
+var ANON_OVERRIDES = `/* 익명 커뮤니티 — override sheet appended after the original's sheet (inside its shadow root).
+   AGENTS 3/4: text >= 15px, secondary text >= 13px, tap targets >= 44px, no sideways overflow, contrast >= 4.5:1, bright + dark. */
+:host .panel *:not(svg):not(svg *){font-size:max(15px,1em)!important}
+:host .panel :is(small,sup,time,em,.num,.nk,.muted,.r-meta,.d-meta,.c-foot,.ct,.rp-stamp,.rp-clock,.dcat,.cno,.imgic,.bm-room,.pv,.no-c,.brand small,.ref-title small,.rp-lore-preview small,.pov-nav small,.bm-head small),
+:host .panel :is(small,sup,time,em,.num,.nk,.muted,.r-meta,.d-meta,.c-foot,.ct,.rp-stamp,.rp-clock,.dcat,.cno,.imgic,.bm-room,.pv,.no-c,.brand small,.ref-title small,.rp-lore-preview small,.pov-nav small,.bm-head small) *:not(svg):not(svg *){font-size:13px!important}
+:host .panel :is(button,select,summary,input:not([type=checkbox]):not([type=radio]):not([type=file]),textarea,[role=button],a[href]){min-height:44px!important}
+:host .panel :is(button,[role=button]){min-width:44px!important}
+:host .panel .tb{width:44px!important;height:44px!important}
+:host .panel :is(label:has(input[type=checkbox]),label:has(input[type=radio])){min-height:44px!important;display:flex;align-items:center;gap:8px}
+:host .panel .room{min-height:44px!important}
+:host .panel details>summary{display:flex;align-items:center}
+/* secondary text colours: readable on the panel's own bright and dark backgrounds */
+:host .panel:not([data-color=dark]) :is(small:not(.brand small,button small),.num,.nk,.muted,.r-meta,.r-meta *,.d-meta,.d-meta *,.c-foot,.c-foot *,.ct,.rp-stamp,.rp-clock,.dcat,.cno,.imgic,.bm-room,.pv,.no-c,.ref-title small,.bm-head small){color:#555!important}
+:host .panel[data-color=dark] :is(small:not(.brand small,button small),.num,.nk,.muted,.r-meta,.r-meta *,.d-meta,.d-meta *,.c-foot,.c-foot *,.ct,.rp-stamp,.rp-clock,.dcat,.cno,.imgic,.bm-room,.pv,.no-c,.ref-title small,.bm-head small){color:#c0c0c0!important}
+:host .panel .room-list{max-height:none}
+:host .panel:not([data-color=dark]) :is(.v-down,.v-down *){color:#a3121b!important}
+:host .panel[data-color=dark] :is(.v-down,.v-down *){color:#ff9a96!important}
+:host .panel:not([data-color=dark]) :is(.d-tools button:not(.rp-archive-tools button),.rp-more>summary){color:#444!important}
+:host .panel[data-color=dark] :is(.d-tools button:not(.rp-archive-tools button),.rp-more>summary){color:#d4d4d4!important}
+:host .panel:not([data-color=dark]) :is(.set small,.room small,.room-row small){color:#555!important}
+:host .panel[data-color=dark] :is(.set small,.room small,.room-row small){color:#c0c0c0!important}
+/* the pressed state of the RP-mode / priority buttons uses the theme accent as background; in some themes that is nearly the text colour */
+:host .panel :is(.rp-archive-tools,.rp-lore-preview) button[aria-pressed=true]{background:#1f2a6b!important;color:#fff!important;border-color:#fff!important}
 `;
-var MEMORY_OVERRIDES = `/* memory library: overrides appended after the original sheets (inside its shadow root) */
+var MEMORY_OVERRIDES = `/* 기억 서재 — override sheet appended after the original's ui.css / theme.css (inside its shadow root).
+   AGENTS 3/4: text >= 15px, secondary text >= 13px, tap targets >= 44px, no sideways overflow, contrast >= 4.5:1.
+   The original sheets use !important a lot, so these rules do too, with a more specific selector (#panel + :is()). */
+#panel *:not(svg):not(svg *){font-size:max(15px,1em)!important}
+#panel :is(small,.hint,.eyebrow,.nav-label,.brand small,.crumb small,.file-code,.file-range,.file-spine,.chip-id,.event-no,.editor-number,.pill,.stamp,.count,.metric small,.metric span,.rail-note p,.side-bottom small,.intro small,#status),
+#panel :is(small,.hint,.eyebrow,.nav-label,.brand small,.crumb small,.file-code,.file-range,.file-spine,.chip-id,.event-no,.editor-number,.pill,.stamp,.count,.metric small,.metric span,.rail-note p,.side-bottom small,.intro small,#status) *:not(svg):not(svg *){font-size:13px!important;letter-spacing:.02em!important}
+#panel :is(button,select,summary,[role=button],input:not([type=checkbox]):not([type=radio]):not([type=file]),textarea){min-height:44px!important}
+#panel :is(button,[role=button]){min-width:44px!important}
+#panel :is(label.room-switch,label.setting-switch,label.check,label:has(input[type=checkbox]),label:has(input[type=radio])){min-height:44px!important;display:flex;align-items:center}
+#panel .nav-label{color:var(--im-ink)!important;opacity:.8}
+#panel .theme-toggle,#panel #close{width:44px!important;height:44px!important}
+#roomSelect{max-width:100%!important}
+#panel .record-link.chip{min-height:44px!important;display:inline-flex!important;align-items:center}
+#panel .record-link .chip-id{color:#37354a!important;opacity:1!important}
+:host([data-theme=dark]) #panel .record-link .chip-id{color:#ece8df!important}
+/* narrow screens: the 8 tabs wrap onto two rows instead of a sideways-scrolling strip (no nested scroll box) */
+@media(max-width:720px){
+  #panel .sidebar{overflow:visible!important}
+  #panel .sidebar nav{flex-wrap:wrap!important;overflow:visible!important;gap:4px!important}
+  #panel .sidebar nav button{flex:1 1 calc(25% - 4px)!important;min-width:0!important;justify-content:center!important;white-space:normal!important;text-align:center;line-height:1.25;padding:6px 4px!important}
+  #panel .sidebar nav .icon{display:none!important}
+  #panel .topbar{flex-wrap:wrap}
+  #panel .crumb{max-width:100%!important}
+  #panel .file-shelf:not(.chapter-grid){flex-wrap:wrap!important;overflow:visible!important;gap:10px!important}
+  #panel .file-index{flex:1 1 130px!important;max-width:none!important}
+}
 `;
 
 // src/style.js
@@ -169,7 +216,7 @@ var STYLE = `
 .am-hint{font-size:13px;line-height:1.5;color:var(--lumiverse-text-muted,#666)}
 .am-ok{color:var(--lumiverse-text,#222)}
 .am-warn{font-size:13px;line-height:1.5;color:var(--lumiverse-text,#222);border:1px solid var(--lumiverse-danger,#c0392b);border-radius:8px;padding:8px 10px}
-.am-btn{min-height:44px;min-width:44px;padding:0 16px;border-radius:10px;border:1px solid var(--lumiverse-border,rgba(128,128,128,.5));background:var(--lumiverse-primary,#6c4bd1);color:var(--lumiverse-primary-contrast,#fff);font:inherit;font-weight:600;cursor:pointer}
+.am-btn{min-height:44px;min-width:44px;padding:0 16px;border-radius:10px;border:1px solid var(--lumiverse-border,rgba(128,128,128,.5));background:var(--lumiverse-bg-deep,transparent);color:var(--lumiverse-text,#222);border-color:var(--lumiverse-primary,#6c4bd1);border-width:2px;font:inherit;font-weight:600;cursor:pointer}
 .am-btn.am-quiet{background:transparent;color:var(--lumiverse-text,#222)}
 .am-btn:disabled{opacity:.55;cursor:default}
 .am-row{display:flex;align-items:center;gap:10px;min-height:44px}

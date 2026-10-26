@@ -10,7 +10,7 @@ export const STYLE = `
 .am-hint{font-size:13px;line-height:1.5;color:var(--lumiverse-text-muted,#666)}
 .am-ok{color:var(--lumiverse-text,#222)}
 .am-warn{font-size:13px;line-height:1.5;color:var(--lumiverse-text,#222);border:1px solid var(--lumiverse-danger,#c0392b);border-radius:8px;padding:8px 10px}
-.am-btn{min-height:44px;min-width:44px;padding:0 16px;border-radius:10px;border:1px solid var(--lumiverse-border,rgba(128,128,128,.5));background:var(--lumiverse-primary,#6c4bd1);color:var(--lumiverse-primary-contrast,#fff);font:inherit;font-weight:600;cursor:pointer}
+.am-btn{min-height:44px;min-width:44px;padding:0 16px;border-radius:10px;border:1px solid var(--lumiverse-border,rgba(128,128,128,.5));background:var(--lumiverse-bg-deep,transparent);color:var(--lumiverse-text,#222);border-color:var(--lumiverse-primary,#6c4bd1);border-width:2px;font:inherit;font-weight:600;cursor:pointer}
 .am-btn.am-quiet{background:transparent;color:var(--lumiverse-text,#222)}
 .am-btn:disabled{opacity:.55;cursor:default}
 .am-row{display:flex;align-items:center;gap:10px;min-height:44px}

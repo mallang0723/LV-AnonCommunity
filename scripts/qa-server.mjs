@@ -9,7 +9,7 @@ export async function createQaServer(root = process.cwd()) {
     const envs = new Map();
     const envFor = async id => { if (!envs.has(id)) envs.set(id, createQaEnv()); return envs.get(id); };
     const requests = [];
-    async function handle({ method, pathname, session, body }) {
+    async function handle({ method, pathname, session, body, search = '' }) {
         requests.push(`${method} ${pathname}`);
         if (pathname.endsWith('/__rpc')) {
             const env = await envFor(session);
@@ -19,6 +19,12 @@ export async function createQaServer(root = process.cwd()) {
         if (pathname.endsWith('/__poll')) {
             const env = await envFor(session);
             return json({ events: env.drain() });
+        }
+        if (pathname.endsWith('/__cmd')) {
+            const env = await envFor(session);
+            const q = new URLSearchParams(search);
+            await env.f.invokeCommand(q.get('id'), { chatId: q.get('chat') || undefined });
+            return json({ ok: true });
         }
         const file = path.resolve(root + decodeURIComponent(pathname));
         if (!file.startsWith(root + path.sep)) throw new Error('outside');
