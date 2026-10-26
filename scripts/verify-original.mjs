@@ -10,6 +10,9 @@ export const PINS = {
     'src/memory/core/vectors.cjs': '87e898a02bfe08d7cc79bab9279f0544ccb3a2de282313f66d80ddc8afd7b919',
     'src/memory/core/speakers.cjs': 'b0bd314b8d1ff2bf787638320552bdfa3dc18954be30c65d8077af9090e1d3c4',
     'src/anon/vendor/extension.orig.js': '3e5c5a232789d87a77e7aa1ed789afa0cece928d74ea3103cf2ab2cc0d2a19e3',
+    'src/memory/ui/runtime.orig.js': '064e96269345c4bb4a91a3d9c7305883bb39b9df320e29ec2c8235fe98806c51',
+    'src/memory/ui/ui.orig.css': '6fe45563b99e54a140e801ae578bb9432ee059e352cd0d6d95db539f30d62124',
+    'src/memory/ui/theme.orig.css': 'd430d75dbab22b7e28ea9acfdd233cfaccbd41500cad200a2068c66431f676e3',
 };
 const sha = f => createHash('sha256').update(readFileSync(f)).digest('hex');
 export function verify(root = '.') {

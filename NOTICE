@@ -24,6 +24,10 @@
      memory-module/lib/recall.cjs   sha256 0a9403102871b888afe98b56aae16a7e4d73ac0de81658095c8c6ea525544fa2
      memory-module/lib/vectors.cjs  sha256 87e898a02bfe08d7cc79bab9279f0544ccb3a2de282313f66d80ddc8afd7b919
      memory-module/lib/speakers.cjs sha256 b0bd314b8d1ff2bf787638320552bdfa3dc18954be30c65d8077af9090e1d3c4
+   Screen files, kept unmodified as *.orig.* (the shipped UI is produced from them by the patches in scripts/build.mjs):
+     extension/runtime.js  sha256 064e96269345c4bb4a91a3d9c7305883bb39b9df320e29ec2c8235fe98806c51
+     extension/ui.css      sha256 6fe45563b99e54a140e801ae578bb9432ee059e352cd0d6d95db539f30d62124
+     extension/theme.css   sha256 d430d75dbab22b7e28ea9acfdd233cfaccbd41500cad200a2068c66431f676e3
    Tests under tests/upstream/ are copies of the originals' test-{ledger,scenes,recall,vectors,details,dialogue-provenance}.cjs
    with only the require() path changed.
    memory-module/lib/service.cjs (Marinara engine glue) is NOT copied: src/memory/service.js is a rewrite for Lumiverse
