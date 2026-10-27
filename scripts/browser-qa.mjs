@@ -84,7 +84,7 @@ function measure({ target, secondarySel, mainScrollers }) {
     };
 }
 const SECONDARY = 'small, sup, time, .hint, .muted, .eyebrow, [class*="meta"], [class*="hint"], [class*="foot"], [class*="stamp"], [class*="clock"], .num, .cno, .ct, .nk, .no-c, .pv, .imgic, .bm-room, .badge, [class*="badge"], .am-hint, .am-stat, .launch-sub, .brand small, .nav-label, .side-bottom small, .rail-note p, em, .dcat, .cm, .file-code, .file-range, .file-spine, .chip-id, .event-no, .pill, .editor-number, .stamp, .count, .metric small, .metric span';
-const MAIN_SCROLLERS = { memory: ['#content', '.inspector'], anon: ['.scroll', '.room-list', '.sheet', '.modal'], 'drawer-memory': [], 'drawer-community': [] };
+const MAIN_SCROLLERS = { memory: ['#content', '.inspector', '.sidebar'], anon: ['.scroll', '.room-list', '.sheet', '.modal'], 'drawer-memory': [], 'drawer-community': [] };
 
 try {
     await mkdir(shotDir, { recursive: true });

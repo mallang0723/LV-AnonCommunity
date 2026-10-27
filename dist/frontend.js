@@ -204,6 +204,12 @@ var MEMORY_OVERRIDES = `/* 기억 서재 — override sheet appended after the o
   #panel .file-shelf:not(.chapter-grid){flex-wrap:wrap!important;overflow:visible!important;gap:10px!important}
   #panel .file-index{flex:1 1 130px!important;max-width:none!important}
 }
+/* desktop: the left rail (tabs + room switch + refresh at the bottom) is taller than a short window; it must scroll on its own.
+   (the original gives .sidebar no overflow, so everything below the panel edge was unreachable) */
+@media(min-width:721px){
+  #panel .sidebar{min-height:0!important;max-height:100%!important;overflow-x:hidden!important;overflow-y:auto!important;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin;scrollbar-color:#ece8df55 transparent}
+  #panel .sidebar:after{right:0!important}
+}
 `;
 
 // src/style.js
