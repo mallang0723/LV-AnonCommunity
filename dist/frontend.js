@@ -177,6 +177,11 @@ var ANON_OVERRIDES = `/* 익명 커뮤니티 — override sheet appended after t
 :host .panel[data-color=dark] :is(.set small,.room small,.room-row small){color:#c0c0c0!important}
 /* the pressed state of the RP-mode / priority buttons uses the theme accent as background; in some themes that is nearly the text colour */
 :host .panel :is(.rp-archive-tools,.rp-lore-preview) button[aria-pressed=true]{background:#1f2a6b!important;color:#fff!important;border-color:#fff!important}
+/* phone: the panel is the whole visible screen (never 100vh, which is taller than the visible area under a browser bar) and its top bar
+   keeps clear of a status bar / notch; the floating close button of the shell (src/overlay-guard.js) sits on the top bar's close slot */
+@media(max-width:640px){:host .panel{inset:0!important;height:auto!important;max-height:none!important}}
+:host .panel .top{padding-top:env(safe-area-inset-top,0px)}
+:host .panel .top-row{padding-right:max(6px,env(safe-area-inset-right,0px))}
 `;
 var MEMORY_OVERRIDES = `/* 기억 서재 — override sheet appended after the original's ui.css / theme.css (inside its shadow root).
    AGENTS 3/4: text >= 15px, secondary text >= 13px, tap targets >= 44px, no sideways overflow, contrast >= 4.5:1.
@@ -195,6 +200,9 @@ var MEMORY_OVERRIDES = `/* 기억 서재 — override sheet appended after the o
 :host([data-theme=dark]) #panel .record-link .chip-id{color:#ece8df!important}
 /* narrow screens: the 8 tabs wrap onto two rows instead of a sideways-scrolling strip (no nested scroll box) */
 @media(max-width:720px){
+  #panel{padding-top:env(safe-area-inset-top,0px)!important;height:100dvh!important}
+  /* the shell's floating close button (src/overlay-guard.js) replaces the in-panel one, which can sit under a status bar / notch */
+  #panel #close{visibility:hidden!important}
   #panel .sidebar{overflow:visible!important}
   #panel .sidebar nav{flex-wrap:wrap!important;overflow:visible!important;gap:4px!important}
   #panel .sidebar nav button{flex:1 1 calc(25% - 4px)!important;min-width:0!important;justify-content:center!important;white-space:normal!important;text-align:center;line-height:1.25;padding:6px 4px!important}
@@ -418,6 +426,127 @@ function createShell(ctx, { link, getChatId, openAnon, openMemory, doc = globalT
           h.destroy();
         } catch {}
       }
+    }
+  };
+}
+
+// src/overlay-guard.js
+var GUARD_CSS = `
+:host{all:initial;position:fixed;top:0;right:0;z-index:2147483647;pointer-events:none;display:block}
+button{pointer-events:auto;position:fixed;top:calc(env(safe-area-inset-top,0px) + 2px);right:calc(env(safe-area-inset-right,0px) + 6px);width:44px;height:44px;min-width:44px;min-height:44px;padding:0;margin:0;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  background:#1c1b29;color:#fff;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.55),0 4px 14px rgba(0,0,0,.45);cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button:active{background:#000}
+button:focus-visible{outline:3px solid #ffd54a;outline-offset:2px}
+svg{width:22px;height:22px;display:block}
+/* desktop with a mouse: the screens' own close button and Escape are enough */
+@media (min-width:721px) and (hover:hover){button{display:none}}
+`;
+var ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+function createOverlayGuard({ doc = globalThis.document, win = globalThis.window } = {}) {
+  const stack = [];
+  let host = null, btn = null, ignoreAt = 0, seq = 0;
+  const mark = "__amOverlay";
+  const ensureButton = () => {
+    if (host)
+      return;
+    host = doc.createElement("div");
+    host.id = "am-overlay-guard";
+    const root = host.attachShadow({ mode: "open" });
+    const st = doc.createElement("style");
+    st.textContent = GUARD_CSS;
+    btn = doc.createElement("button");
+    btn.type = "button";
+    btn.innerHTML = ICON;
+    btn.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      closeTop();
+    });
+    root.append(st, btn);
+  };
+  const paint = () => {
+    if (!stack.length) {
+      if (host)
+        host.remove();
+      return;
+    }
+    ensureButton();
+    const top = stack[stack.length - 1];
+    btn.setAttribute("aria-label", top.label);
+    btn.title = top.label;
+    doc.documentElement.append(host);
+  };
+  function closeTop() {
+    const top = stack[stack.length - 1];
+    if (top) {
+      try {
+        top.close();
+      } catch {}
+    }
+  }
+  const onPop = () => {
+    if (ignoreAt && Date.now() - ignoreAt < 700) {
+      ignoreAt = 0;
+      return;
+    }
+    ignoreAt = 0;
+    const top = stack[stack.length - 1];
+    if (!top)
+      return;
+    top.pushed = false;
+    try {
+      top.close();
+    } catch {}
+  };
+  const onKey = (e) => {
+    if (e.key !== "Escape" || e.defaultPrevented)
+      return;
+    const top = stack[stack.length - 1];
+    if (top && top.escape) {
+      try {
+        top.close();
+      } catch {}
+    }
+  };
+  win.addEventListener("popstate", onPop);
+  win.addEventListener("keydown", onKey);
+  return {
+    register({ label, close, escape = false }) {
+      const entry = { id: ++seq, label, close, escape, pushed: false };
+      return {
+        sync(open) {
+          const at = stack.indexOf(entry);
+          if (open && at < 0) {
+            stack.push(entry);
+            try {
+              win.history.pushState({ [mark]: entry.id }, "");
+              entry.pushed = true;
+            } catch {}
+          } else if (open && at >= 0 && at !== stack.length - 1) {
+            stack.push(...stack.splice(at, 1));
+          } else if (!open && at >= 0) {
+            stack.splice(at, 1);
+            if (entry.pushed) {
+              entry.pushed = false;
+              try {
+                if (win.history.state && win.history.state[mark] === entry.id) {
+                  ignoreAt = Date.now();
+                  win.history.back();
+                }
+              } catch {}
+            }
+          }
+          paint();
+        }
+      };
+    },
+    isOpen: () => stack.length > 0,
+    dispose() {
+      win.removeEventListener("popstate", onPop);
+      win.removeEventListener("keydown", onKey);
+      stack.length = 0;
+      if (host)
+        host.remove();
     }
   };
 }
@@ -1378,7 +1507,7 @@ function mountAnon(marinara, LV) {
   const isRecord = (v) => !!v && typeof v === "object" && !Array.isArray(v);
   const safeArray = (v) => Array.isArray(v) ? v : [];
   const esc = (v) => String(v ?? "").replace(/[&<>'"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" })[c]);
-  const uid2 = (p = "x") => `${p}-${globalThis.crypto?.randomUUID?.() || `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`}`;
+  const uid = (p = "x") => `${p}-${globalThis.crypto?.randomUUID?.() || `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`}`;
   const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
   const num = (v, d) => Number.isFinite(Number(v)) ? Number(v) : d;
   const int = (v, d, a, b) => clamp(Math.round(num(v, d)), a, b);
@@ -1619,7 +1748,7 @@ function mountAnon(marinara, LV) {
     return own || (value && !/(?:팀|부서|본부|실)$/.test(value) ? value : "");
   }
   function freshNickname(body, used = new Set) {
-    const seed = hash(String(body) + ":" + uid2("nick"));
+    const seed = hash(String(body) + ":" + uid("nick"));
     const combinations = NEW_WORD_A.length * NEW_WORD_B.length;
     for (let i = 0;i < combinations + NICK_PHRASES.length; i++) {
       const h = seed + i >>> 0;
@@ -1668,7 +1797,7 @@ function mountAnon(marinara, LV) {
     if (!body)
       return null;
     const out = {
-      id: cleanLine(c.id, 120) || uid2("c"),
+      id: cleanLine(c.id, 120) || uid("c"),
       body,
       a: normAuthor(c.a, i + 1),
       parentId: cleanLine(c.parentId, 120),
@@ -1698,7 +1827,7 @@ function mountAnon(marinara, LV) {
         c.toId = "";
     }
     const out = {
-      id: cleanLine(p.id, 120) || uid2("p"),
+      id: cleanLine(p.id, 120) || uid("p"),
       no: int(p.no, 0, 0, 9999999),
       title,
       body,
@@ -1821,7 +1950,7 @@ function mountAnon(marinara, LV) {
     const post = normPost(x.post);
     if (!post)
       return null;
-    return { id: cleanLine(x.id, 120) || uid2("bm"), postId: cleanLine(x.postId, 120) || post.id, chatId: cleanLine(x.chatId, 256), chatName: cleanLine(x.chatName, 120), savedAt: String(x.savedAt || new Date().toISOString()), post };
+    return { id: cleanLine(x.id, 120) || uid("bm"), postId: cleanLine(x.postId, 120) || post.id, chatId: cleanLine(x.chatId, 256), chatName: cleanLine(x.chatName, 120), savedAt: String(x.savedAt || new Date().toISOString()), post };
   }
   function normMask(v) {
     const m = isRecord(v) ? v : {};
@@ -2286,8 +2415,8 @@ function mountAnon(marinara, LV) {
     return String(path || "").replace(/^\/?api\//, "").replace(/^\/+/, "");
   }
   async function decodeResponse(result) {
-    const responseLike2 = !!(result && typeof result === "object" && typeof result.ok === "boolean" && typeof result.status === "number" && (typeof result.json === "function" || typeof result.text === "function"));
-    if (!responseLike2)
+    const responseLike = !!(result && typeof result === "object" && typeof result.ok === "boolean" && typeof result.status === "number" && (typeof result.json === "function" || typeof result.text === "function"));
+    if (!responseLike)
       return result;
     if (!result.ok) {
       let detail = "";
@@ -2543,7 +2672,7 @@ function mountAnon(marinara, LV) {
     const connectionId = chosenConnection(kind);
     if (!connectionId)
       throw new Error("사용할 모델 연결이 없어요. 설정 → 모델 연결을 확인해주세요.");
-    const runId = uid2("acm-run");
+    const runId = uid("acm-run");
     const controller = typeof AbortController !== "undefined" ? new AbortController : null;
     state.run = { runId, connectionId, controller, aborted: false };
     const profile = activeTiming, modelStart = timingNow();
@@ -2818,8 +2947,8 @@ JSON 하나만 출력한다. Markdown 코드펜스나 설명을 붙이지 않는
 - 한 글 안의 댓글 번호는 n0, n1, n2… 순서다. reply_to와 same_as는 같은 글의 앞 댓글 번호만 쓴다.
 - 추천 · 비추 · 조회 수는 화제성에 맞게 제각각 정한다(추천 0~300, 조회 20~5000 정도). 댓글 추천은 0~99.`;
   }
-  function pickRegular(name2, id) {
-    const n = cleanLine(name2, 16);
+  function pickRegular(name, id) {
+    const n = cleanLine(name, 16);
     return n && id.regulars.includes(n) ? n : "";
   }
   function buildComments(rawList, { post, id, refs = new Map, prefix = "n", baseTime, commentTime = null, defaultTo = null, lang }) {
@@ -2857,7 +2986,7 @@ JSON 하나만 출력한다. Markdown 코드펜스나 설명을 붙이지 않는
       const target = ref(r.reply_to) || (i === 0 ? defaultTo : null);
       body = replyBody(body, target, post, id);
       const c = normComment({
-        id: uid2("c"),
+        id: uid("c"),
         body,
         a,
         parentId: target ? target.parentId || target.id : "",
@@ -2882,7 +3011,7 @@ JSON 하나만 출력한다. Markdown 코드펜스나 설명을 붙이지 않는
       return null;
     const fixed = pickRegular(r.author, id);
     const post = normPost({
-      id: uid2("p"),
+      id: uid("p"),
       title,
       body,
       cat: cleanLine(r.cat ?? r.category ?? r.tag, 16),
@@ -3412,7 +3541,7 @@ ${ask}`;
     const themeSelect = `<label class="pov-theme"><span>탭 테마</span><select data-pov-theme aria-label="현재 관점 탭 테마" ${state.busy || !c.chatId ? "disabled" : ""}><option value="" ${!selectedTheme ? "selected" : ""}>공통 테마 · ${esc(themeById(fallbackTheme).name)}</option>${THEMES.map((t) => `<option value="${t.id}" ${selectedTheme === t.id ? "selected" : ""}>${esc(t.name)}</option>`).join("")}</select></label>`;
     return `<section class="pov-nav" aria-label="게시판 관점"><div class="pov-switch" role="group" aria-label="버전 선택">${choices.map(button).join("")}</div>${audience ? `<div class="pov-audience" role="group" aria-label="시청자 관점">${[["reader", "웹소설 독자"], ["drama", "드라마 시청자"]].map(button).join("")}</div>` : ""}${themeSelect}<small>이 관점의 글만 보여 주고, 생성·RP 소재에도 이 관점 글만 써요.</small></section>`;
   }
-  function head(c, { back: back2 = false, title = "" } = {}) {
+  function head(c, { back = false, title = "" } = {}) {
     const { t, id, board } = c;
     const nm = esc(id.displayName);
     const brand = title ? `<div class="brand"><b>${esc(title)}</b></div>` : {
@@ -3430,17 +3559,17 @@ ${ask}`;
       ch4: `<div class="brand"><b>${esc(ch4Board(id.displayName))}</b></div>`,
       cafe: `<div class="brand"><span class="cafe-logo">☕</span><b>${nm}</b></div>`
     }[t.id];
-    const room = !back2 && state.tab !== 2;
+    const room = !back && state.tab !== 2;
     const chat = state.chats.find((x) => x.id === c.chatId);
     const roomName = roomHidden() && c.chatId ? "비공개 방" : chat ? chatTitle(chat) : board?.chatName || (c.chatId ? "이 방" : "열린 방 없음");
     const maskBtn = !title ? `<button type="button" class="tb mask-tb ${state.data.settings.mask.on ? "on" : ""}" data-act="mask-toggle" aria-pressed="${state.data.settings.mask.on}" aria-label="캡쳐용 가리기" title="캡쳐용 가리기 ${state.data.settings.mask.on ? "끄기" : "켜기"}">${I("eyeoff")}</button>` : "";
     const following = !state.viewChatId || state.viewChatId === state.activeChatId;
     return `<header class="top">
-      <div class="top-row">${back2 ? `<button type="button" class="tb" data-act="back" aria-label="뒤로">${I("back")}</button>` : `<span class="tb-gap"></span>`}${brand}
+      <div class="top-row">${back ? `<button type="button" class="tb" data-act="back" aria-label="뒤로">${I("back")}</button>` : `<span class="tb-gap"></span>`}${brand}
         ${maskBtn}<button type="button" class="tb" data-act="dark-toggle" aria-pressed="${state.data.settings.darkMode}" aria-label="${state.data.settings.darkMode ? "밝은 화면으로" : "어두운 화면으로"}" title="${state.data.settings.darkMode ? "밝은 화면으로" : "어두운 화면으로"}">${I(state.data.settings.darkMode ? "sun" : "moon")}</button><button type="button" class="tb" data-act="settings" aria-label="설정">${I("gear")}</button><button type="button" class="tb" data-act="close-app" aria-label="닫기">${I("x")}</button></div>
       ${room ? `<button type="button" class="room" data-act="rooms">${I("home")}<span><b>${esc(roomName)}</b> 게시판</span>${following ? "" : '<em class="peek">구경 중</em>'}<em>${esc(board?.chatType === "Conversation" ? "대화" : c.chatId ? "RP" : "-")}</em>${I("down2")}</button>` : ""}
     </header>
-    ${back2 ? "" : `${povTabs(c)}<nav class="tabs">${[...c.t.tabs, "RP 소재"].map((x, i) => `<button type="button" class="${i === state.tab ? "on" : ""}" data-act="tab" data-i="${i}">${esc(x)}${i === 2 && state.data.bookmarks.filter((b) => inPov(b.post, b.chatId, c.id.povMode)).length ? ` <i>${state.data.bookmarks.filter((b) => inPov(b.post, b.chatId, c.id.povMode)).length}</i>` : ""}${i === 3 && selectedRpPosts(c.chatId).length ? ` <i>${selectedRpPosts(c.chatId).length}</i>` : ""}</button>`).join("")}</nav>`}`;
+    ${back ? "" : `${povTabs(c)}<nav class="tabs">${[...c.t.tabs, "RP 소재"].map((x, i) => `<button type="button" class="${i === state.tab ? "on" : ""}" data-act="tab" data-i="${i}">${esc(x)}${i === 2 && state.data.bookmarks.filter((b) => inPov(b.post, b.chatId, c.id.povMode)).length ? ` <i>${state.data.bookmarks.filter((b) => inPov(b.post, b.chatId, c.id.povMode)).length}</i>` : ""}${i === 3 && selectedRpPosts(c.chatId).length ? ` <i>${selectedRpPosts(c.chatId).length}</i>` : ""}</button>`).join("")}</nav>`}`;
   }
   function toolbar(c) {
     const busy = state.busy === "gen" || state.busy === "tr";
@@ -3515,13 +3644,13 @@ ${ask}`;
   }
   const PROMPT_SOURCES = [["rpTimeRead", "RP 시간 연동"], ["summaryRead", "채팅 요약"], ["loreRead", "로어북"], ["characterRead", "캐릭터"], ["personaRead", "페르소나"], ["ltmRead", "LTM 기억"], ["memoryRead", "기억 서재"]];
   function promptControlsHtml() {
-    const s = state.data.settings, on2 = PROMPT_SOURCES.filter(([key]) => s[key]), open = state.refOpen === true, chatId = currentChatId();
-    const summary = on2.length ? on2.map(([, label]) => label).join(" · ") : "참고 자료 없이 최근 대화만 써요";
+    const s = state.data.settings, on = PROMPT_SOURCES.filter(([key]) => s[key]), open = state.refOpen === true, chatId = currentChatId();
+    const summary = on.length ? on.map(([, label]) => label).join(" · ") : "참고 자료 없이 최근 대화만 써요";
     const chips = PROMPT_SOURCES.map(([key, label]) => `<button type="button" class="ref-chip" data-act="prompt-source-toggle" data-key="${key}" aria-pressed="${s[key]}" ${state.busy ? "disabled" : ""}>${I(s[key] ? "check" : "plus")}<span>${label}</span></button>`).join("");
-    return `<section class="ref-box${open ? " open" : ""}"><button type="button" class="ref-head" data-act="ref-open" aria-expanded="${open}">${I("layers", "ref-ic")}<span class="ref-title"><b>생성 참고</b><small>${esc(summary)}</small></span><em>${on2.length}/${PROMPT_SOURCES.length}</em>${I("chev", "ref-chev")}</button>${open ? `<div class="ref-body"><div class="ref-chips">${chips}</div><p class="ref-note">모든 방 공통 설정이에요. 생성할 때 현재 방의 자료만 읽고, 비공개 설정이나 익명 작성자의 신원은 공개 사실로 확정하지 않아요.</p>${s.ltmRead ? `<div class="ref-sub">${ltmPreviewHtml(chatId)}</div>` : ""}${s.memoryRead ? `<div class="ref-sub">${memoryStatusHtml(chatId)}</div>` : ""}</div>` : ""}</section>`;
+    return `<section class="ref-box${open ? " open" : ""}"><button type="button" class="ref-head" data-act="ref-open" aria-expanded="${open}">${I("layers", "ref-ic")}<span class="ref-title"><b>생성 참고</b><small>${esc(summary)}</small></span><em>${on.length}/${PROMPT_SOURCES.length}</em>${I("chev", "ref-chev")}</button>${open ? `<div class="ref-body"><div class="ref-chips">${chips}</div><p class="ref-note">모든 방 공통 설정이에요. 생성할 때 현재 방의 자료만 읽고, 비공개 설정이나 익명 작성자의 신원은 공개 사실로 확정하지 않아요.</p>${s.ltmRead ? `<div class="ref-sub">${ltmPreviewHtml(chatId)}</div>` : ""}${s.memoryRead ? `<div class="ref-sub">${memoryStatusHtml(chatId)}</div>` : ""}</div>` : ""}</section>`;
   }
-  function cardPromptBlock(row2, label) {
-    const raw = row2?.data == null ? row2 : parseRecord(row2.data);
+  function cardPromptBlock(row, label) {
+    const raw = row?.data == null ? row : parseRecord(row.data);
     const data = raw?.data && typeof raw.data === "object" ? raw.data : raw;
     const ext = parseRecord(data?.extensions);
     const fields = [["이름", data?.name], ["설명", data?.description], ["성격", data?.personality], ["배경", data?.backstory || ext.backstory], ["외모", data?.appearance || ext.appearance], ["상황", data?.scenario], ["대화 예시", data?.mes_example], ["시스템 프롬프트", data?.system_prompt], ["후속 지침", data?.post_history_instructions], ["깊이 지침", ext.depth_prompt?.prompt]];
@@ -3544,12 +3673,12 @@ ${parts.join(`
     const ids = s.characterRead ? [...new Set(arrayField(chat.characterIds).filter((id) => typeof id === "string" && id))] : [];
     for (let i = 0;i < ids.length; i += 2) {
       const rows = await Promise.all(ids.slice(i, i + 2).map((id) => api(`characters/${encodeURIComponent(id)}`, { timeoutMs: 8000 })));
-      rows.forEach((row2) => blocks.push(cardPromptBlock(row2?.character || row2, "캐릭터")));
+      rows.forEach((row) => blocks.push(cardPromptBlock(row?.character || row, "캐릭터")));
     }
     if (s.personaRead && (chat.personaCharacterId || chat.personaId)) {
       const path = chat.personaCharacterId ? `characters/${encodeURIComponent(chat.personaCharacterId)}` : `characters/personas/${encodeURIComponent(chat.personaId)}`;
-      const row2 = await api(path, { timeoutMs: 8000 });
-      blocks.push(cardPromptBlock(row2?.persona || row2?.character || row2, "페르소나"));
+      const row = await api(path, { timeoutMs: 8000 });
+      blocks.push(cardPromptBlock(row?.persona || row?.character || row, "페르소나"));
     }
     const text = blocks.filter(Boolean).join(`
 
@@ -3704,7 +3833,7 @@ ${e.content}`).join(`
 `);
     const rank = (b) => /^\[(지난 이야기 흐름|아직 끝나지 않은 일)/.test(b) ? 0 : 1, keep = new Set;
     let used = 0;
-    for (const [i, b] of blocks.map((b2, i2) => [i2, b2]).sort((a, c) => rank(a[1]) - rank(c[1]) || a[0] - c[0])) {
+    for (const [i, b] of blocks.map((b, i) => [i, b]).sort((a, c) => rank(a[1]) - rank(c[1]) || a[0] - c[0])) {
       let piece = b;
       if (used + piece.length + 2 > max) {
         const room = max - used - 2;
@@ -3799,16 +3928,16 @@ ${e.content}`).join(`
       let cached = loreReadCache.get(chatId);
       if (force || !cached || cached.mode !== mode || Date.now() - cached.at > 60000) {
         const { books, warning } = await archiveDestinations(chatId);
-        const chosen = mode === "full" ? books : books.slice(0, 8), rows2 = [];
+        const chosen = mode === "full" ? books : books.slice(0, 8), rows = [];
         for (let i = 0;i < chosen.length; i += 2) {
           const group = chosen.slice(i, i + 2);
           const results = await Promise.all(group.map((b) => api(`lorebooks/${encodeURIComponent(b.id)}/entries`, { timeoutMs: 8000 })));
           results.forEach((payload, index) => {
             const book = group[index];
-            rows2.push(...extractArray(payload, ["entries", "items", "results"]).map((e) => ({ ...e, lorebookId: book.id, lorebookName: book.name })));
+            rows.push(...extractArray(payload, ["entries", "items", "results"]).map((e) => ({ ...e, lorebookId: book.id, lorebookName: book.name })));
           });
         }
-        cached = { mode, at: Date.now(), books: chosen.map((b) => ({ id: b.id, name: cleanLine(b.name, 120) })), rows: rows2, bookCount: books.length };
+        cached = { mode, at: Date.now(), books: chosen.map((b) => ({ id: b.id, name: cleanLine(b.name, 120) })), rows, bookCount: books.length };
         loreReadCache.set(chatId, cached);
         if (loreReadCache.size > 8) {
           const oldest = loreReadCache.keys().next().value;
@@ -4116,17 +4245,17 @@ ${post.body}${post.img ? `
   }
   function vote(c, p) {
     const { t } = c;
-    const on2 = isBookmarked(p.id) ? "on" : "";
+    const on = isBookmarked(p.id) ? "on" : "";
     const redditDark = t.id === "reddit" && state.data.settings.darkMode;
-    const scrapStyle = redditDark ? `background:${on2 ? "#d6e4da" : "#343434"}!important;color:${on2 ? "#17251c" : "#f2f2f2"}!important;border:1px solid ${on2 ? "#d6e4da" : "#707070"}!important;opacity:1!important` : "";
-    const scrap = `<button type="button" class="v-scrap ${on2}" data-act="bookmark" aria-pressed="${!!on2}"${scrapStyle ? ` style="${scrapStyle}"` : ""}>${I(t.id === "campus" ? "star" : "bookmark")}<span${redditDark ? ' style="color:inherit!important;opacity:1!important"' : ""}>${esc(on2 ? `${t.scrap}됨` : t.scrap)}</span></button>`;
+    const scrapStyle = redditDark ? `background:${on ? "#d6e4da" : "#343434"}!important;color:${on ? "#17251c" : "#f2f2f2"}!important;border:1px solid ${on ? "#d6e4da" : "#707070"}!important;opacity:1!important` : "";
+    const scrap = `<button type="button" class="v-scrap ${on}" data-act="bookmark" aria-pressed="${!!on}"${scrapStyle ? ` style="${scrapStyle}"` : ""}>${I(t.id === "campus" ? "star" : "bookmark")}<span${redditDark ? ' style="color:inherit!important;opacity:1!important"' : ""}>${esc(on ? `${t.scrap}됨` : t.scrap)}</span></button>`;
     const heart = t.id === "work" || t.id === "work_public" || t.id === "cafe";
     if (t.id === "gall")
       return `<div class="vote v-gall"><div class="v-pair"><button type="button" class="v-up" data-act="vote" data-v="up"><b>${p.up}</b><span>${esc(t.up)}</span></button><button type="button" class="v-down" data-act="vote" data-v="down"><b>${p.down}</b><span>${esc(t.down)}</span></button></div><div class="v-row">${scrap}</div></div>`;
     if (t.id === "reddit")
       return `<div class="vote v-reddit"><span class="rv"><button type="button" class="v-up" data-act="vote" data-v="up" aria-label="${esc(t.up)}">${I("aup")}</button><b>${p.up - p.down}</b><button type="button" class="v-down" data-act="vote" data-v="down" aria-label="${esc(t.down)}">${I("adown")}</button></span><span class="pill">${I("chat")}${p.comments.length}</span>${scrap}</div>`;
     if (t.id === "ch2" || t.id === "ch4")
-      return `<div class="vote v-txt">[<button type="button" class="v-up" data-act="vote" data-v="up">${esc(t.up)} ${p.up}</button>] [<button type="button" class="v-down" data-act="vote" data-v="down">${esc(t.down)} ${p.down}</button>] [<button type="button" class="v-scrap ${on2}" data-act="bookmark">${esc(t.scrap)}${on2 ? " ★" : ""}</button>]</div>`;
+      return `<div class="vote v-txt">[<button type="button" class="v-up" data-act="vote" data-v="up">${esc(t.up)} ${p.up}</button>] [<button type="button" class="v-down" data-act="vote" data-v="down">${esc(t.down)} ${p.down}</button>] [<button type="button" class="v-scrap ${on}" data-act="bookmark">${esc(t.scrap)}${on ? " ★" : ""}</button>]</div>`;
     return `<div class="vote v-${t.id}"><button type="button" class="v-up" data-act="vote" data-v="up">${I(heart ? "heart" : "up")}<span>${esc(t.up)}</span><b>${p.up}</b></button><button type="button" class="v-down" data-act="vote" data-v="down">${I("down")}<span>${esc(t.down)}</span><b>${p.down}</b></button>${scrap}</div>`;
   }
   function postTools(p, cur) {
@@ -4166,7 +4295,7 @@ ${post.body}${post.img ? `
     if (t.id === "reddit") {
       return `<div class="rc ${cm.parentId ? "nest" : ""}" id="c-${esc(cm.id)}"><div class="c-head"><i class="av" style="--h:${hash(nm) % 360}"></i><b>${esc(nm)}</b>${mine}${opTag}<span class="ct">· ${timeStamp(cm.createdAt)}</span></div><p>${target && target.id !== cm.parentId ? `<span class="to">@${esc(name(c, target.a, p.id, p.lang))}</span> ` : ""}${nl(cm.body)}</p>${trC}<div class="c-foot">${commentActions(c, p, cm)}</div>${replyBox(c, cm)}</div>`;
     }
-    const displayBody = cm.origin === "manual" ? cm.body : replyBody(generatedReferences(cm.body, p, c.id, new Map(p.comments.flatMap((x, i2) => [[`c${i2}`, x], [`n${i2}`, x]])), c.board), target, p, c.id);
+    const displayBody = cm.origin === "manual" ? cm.body : replyBody(generatedReferences(cm.body, p, c.id, new Map(p.comments.flatMap((x, i) => [[`c${i}`, x], [`n${i}`, x]])), c.board), target, p, c.id);
     const campusName = t.id === "campus" && cm.a.op ? `${c.id.nickBase || "익명"}(글쓴이)` : nm;
     return `<div class="cmt ${cm.parentId ? "reply" : ""} ${cm.a.op ? "op" : ""}" id="c-${esc(cm.id)}"><div class="c-head"><b>${esc(campusName)}</b>${t.id === "cafe" ? `<i class="grade">${cafeGrade(cm.a, p.id)}</i>` : ""}${mine}${opTag}<span class="ct">${timeStamp(cm.createdAt)}</span>${t.id === "mumyeong" ? `<span class="cno">${i + 1}</span>` : ""}</div>
       <p>${target && target.id !== cm.parentId ? `<span class="to">@${esc(name(c, target.a, p.id, p.lang))}</span> ` : ""}${nl(displayBody)}</p>${trC}<div class="c-foot">${commentActions(c, p, cm)}</div>${replyBox(c, cm)}</div>`;
@@ -4346,8 +4475,8 @@ ${post.body}${post.img ? `
       return `<div class="dim" data-act="close-layer"></div><section class="sheet"><i class="handle"></i><h2>어느 방 게시판을 볼까요?</h2><p class="muted">열린 채팅방이 바뀌면 게시판도 자동으로 바뀌어요. 다른 방 게시판도 구경하고 글을 받을 수 있어요.</p>
         <div class="room-list">${rows.map((r) => {
         const b = state.data.boards[r.id];
-        const on2 = r.id === c.chatId;
-        return `<button type="button" class="room-row ${on2 ? "on" : ""}" data-act="pick-room" data-id="${esc(r.id)}"><span class="rb">${r.type === "RP" ? "RP" : "대화"}</span><span><b>${esc(r.name)}</b><small>${b?.posts.length ? `글 ${b.posts.length}개${b.identity.boardName ? ` · ${esc(b.identity.boardName)}` : ""}` : "아직 글이 없어요"}${r.gone ? " · 채팅 목록에 없음" : ""}</small></span>${r.id === state.activeChatId ? "<em>지금 방</em>" : ""}</button>`;
+        const on = r.id === c.chatId;
+        return `<button type="button" class="room-row ${on ? "on" : ""}" data-act="pick-room" data-id="${esc(r.id)}"><span class="rb">${r.type === "RP" ? "RP" : "대화"}</span><span><b>${esc(r.name)}</b><small>${b?.posts.length ? `글 ${b.posts.length}개${b.identity.boardName ? ` · ${esc(b.identity.boardName)}` : ""}` : "아직 글이 없어요"}${r.gone ? " · 채팅 목록에 없음" : ""}</small></span>${r.id === state.activeChatId ? "<em>지금 방</em>" : ""}</button>`;
       }).join("") || '<p class="muted">채팅 목록을 읽지 못했어요.</p>'}</div></section>`;
     }
     if (m.type === "confirm") {
@@ -4404,6 +4533,7 @@ ${post.body}${post.img ? `
       return;
     panel.dataset.color = state.data.settings.darkMode ? "dark" : "light";
     panel.hidden = !state.open;
+    LV.onOpen?.(state.open);
     if (!state.open) {
       panel.replaceChildren();
       return;
@@ -4641,7 +4771,7 @@ ${post.body}${post.img ? `
     return a;
   }
   function newUserComment(post, text, target = null) {
-    return normComment({ id: uid2("c"), body: text, a: { ...userAuthor(post, text), ...post.mine ? { op: true } : {} }, parentId: target ? target.parentId || target.id : "", toId: target ? target.id : "", up: 0, down: 0, createdAt: new Date(boardNow()).toISOString(), origin: "manual" });
+    return normComment({ id: uid("c"), body: text, a: { ...userAuthor(post, text), ...post.mine ? { op: true } : {} }, parentId: target ? target.parentId || target.id : "", toId: target ? target.id : "", up: 0, down: 0, createdAt: new Date(boardNow()).toISOString(), origin: "manual" });
   }
   async function handleClick(event) {
     const el = event.target.closest("[data-act]");
@@ -4856,7 +4986,7 @@ ${post.body}${post.img ? `
           if (d.bookmarks.length >= CAPS.bookmarks)
             return toast(`북마크는 ${CAPS.bookmarks}개까지예요. 오래된 북마크를 지워주세요.`, true);
           const chat = state.chats.find((x) => x.id === c.chatId);
-          d.bookmarks.unshift({ id: uid2("bm"), postId: c.post.id, chatId: c.chatId, chatName: chat ? chatTitle(chat) : d.boards[c.chatId]?.chatName || "", savedAt: new Date().toISOString(), post: JSON.parse(JSON.stringify(c.post)) });
+          d.bookmarks.unshift({ id: uid("bm"), postId: c.post.id, chatId: c.chatId, chatName: chat ? chatTitle(chat) : d.boards[c.chatId]?.chatName || "", savedAt: new Date().toISOString(), post: JSON.parse(JSON.stringify(c.post)) });
           toast("북마크했어요. 게시판을 비워도 남아요.");
         }
         await save();
@@ -5221,7 +5351,7 @@ ${post.body}${post.img ? `
           return toast(e.message, true);
         }
         const id = identityFor(chatId);
-        const post = normPost({ id: uid2("p"), title, body, a: { ...userAuthor({ comments: [] }, body), k: 0, op: true }, comments: [], up: 0, down: 0, views: 1, createdAt: new Date(boardNow()).toISOString(), rpTimed: !!state.data.settings.rpTimeRead && !!state.data.boards[chatId]?.rpNow, origin: "manual", mine: true, notice: !!c.notice, pov: id.povMode, lang: outLang(id.themeId) });
+        const post = normPost({ id: uid("p"), title, body, a: { ...userAuthor({ comments: [] }, body), k: 0, op: true }, comments: [], up: 0, down: 0, views: 1, createdAt: new Date(boardNow()).toISOString(), rpTimed: !!state.data.settings.rpTimeRead && !!state.data.boards[chatId]?.rpNow, origin: "manual", mine: true, notice: !!c.notice, pov: id.povMode, lang: outLang(id.themeId) });
         post.no = ++board.seq;
         board.posts.unshift(post);
         applyReset(board);
@@ -5323,11 +5453,11 @@ ${post.body}${post.img ? `
     if (!root)
       return;
     const rules = state.data.settings.mask.rules;
-    root.querySelectorAll(".mask-row").forEach((row2) => {
-      const r = rules[Number(row2.dataset.i)];
+    root.querySelectorAll(".mask-row").forEach((row) => {
+      const r = rules[Number(row.dataset.i)];
       const err = r ? compileMaskRule(r).error : "";
-      row2.classList.toggle("bad", !!err);
-      const p = row2.querySelector(".mask-err");
+      row.classList.toggle("bad", !!err);
+      const p = row.querySelector(".mask-err");
       if (p)
         p.textContent = err;
     });
@@ -5379,7 +5509,7 @@ ${post.body}${post.img ? `
     const el = event.target;
     if (el.dataset && "postPov" in el.dataset) {
       const c = currentPost(), mode = el.value;
-      if (state.busy || !c || c.copy || !POV_MODES.some(([key2]) => key2 === mode))
+      if (state.busy || !c || c.copy || !POV_MODES.some(([key]) => key === mode))
         return;
       const previous = c.post.pov;
       c.post.pov = mode;
@@ -5390,7 +5520,7 @@ ${post.body}${post.img ? `
       }
       loreReadPreview.delete(c.chatId);
       goList();
-      return toast(`게시글을 ${POV_MODES.find(([key2]) => key2 === mode)[1]} 관점으로 이동`);
+      return toast(`게시글을 ${POV_MODES.find(([key]) => key === mode)[1]} 관점으로 이동`);
     }
     if (el.dataset && "povTheme" in el.dataset)
       return setPovTheme(currentChatId(), el.value);
@@ -5430,11 +5560,11 @@ ${post.body}${post.img ? `
       return;
     }
     if (el.dataset.pov) {
-      const s2 = state.data.settings;
+      const s = state.data.settings;
       if (el.dataset.pov === "custom")
-        s2.pov.custom = cleanText(el.value, 4000);
+        s.pov.custom = cleanText(el.value, 4000);
       else
-        s2.pov[el.dataset.pov] = cleanLine(el.value, el.dataset.pov === "title" ? 60 : 30) || (el.dataset.pov === "form" ? "로판 웹소설" : "");
+        s.pov[el.dataset.pov] = cleanLine(el.value, el.dataset.pov === "title" ? 60 : 30) || (el.dataset.pov === "form" ? "로판 웹소설" : "");
       await save();
       if (state.povPeek)
         render();
@@ -5465,10 +5595,10 @@ ${post.body}${post.img ? `
       return;
     }
     if (el.dataset.userNickField) {
-      const key2 = el.dataset.userNickField;
-      if (!["userDepartment", "userNickname"].includes(key2) || !currentChatId())
+      const key = el.dataset.userNickField;
+      if (!["userDepartment", "userNickname"].includes(key) || !currentChatId())
         return;
-      userNickSettings()[key2] = cleanLine(el.value, key2 === "userDepartment" ? 24 : 40);
+      userNickSettings()[key] = cleanLine(el.value, key === "userDepartment" ? 24 : 40);
       await save();
       return;
     }
@@ -5700,8 +5830,8 @@ ${post.body}${post.img ? `
       rpInjectionStatus.delete(rpInjectionStatus.keys().next().value);
   }
   function rpPriorityHtml() {
-    const on2 = state.data.settings.rpPinnedPriority;
-    return `<div class="rp-lore-preview"><button type="button" data-act="rp-priority-toggle" aria-pressed="${on2}" ${state.busy ? "disabled" : ""}>선택 소재 우선 대화 · ${on2 ? "켜짐 / 끄기" : "꺼짐 / 켜기"}</button><small>${on2 ? "직접 고른 원문·상황은 이번 RP의 소재로 우선 활용해요. 각 방식의 정보 인지 과정과 최신 사용자 지시를 지켜요." : "직접 선택한 글도 가벼운 참고로 보내요. 모델이 사용하지 않을 수 있어요."} 자동 소재에는 이 우선권을 적용하지 않아요.</small></div>`;
+    const on = state.data.settings.rpPinnedPriority;
+    return `<div class="rp-lore-preview"><button type="button" data-act="rp-priority-toggle" aria-pressed="${on}" ${state.busy ? "disabled" : ""}>선택 소재 우선 대화 · ${on ? "켜짐 / 끄기" : "꺼짐 / 켜기"}</button><small>${on ? "직접 고른 원문·상황은 이번 RP의 소재로 우선 활용해요. 각 방식의 정보 인지 과정과 최신 사용자 지시를 지켜요." : "직접 선택한 글도 가벼운 참고로 보내요. 모델이 사용하지 않을 수 있어요."} 자동 소재에는 이 우선권을 적용하지 않아요.</small></div>`;
   }
   function rpInjectionStatusHtml(chatId) {
     const last = rpInjectionStatus.get(chatId), count = selectedRpPosts(chatId).length;
@@ -6579,13 +6709,13 @@ pre{font-size:12.5px!important;line-height:1.85!important}
     const chapter = chapters.find((c) => c.id === selectedGroup) || null;
     const inGroup = chapter ? store.scenes.filter((x) => chapter.scenes.includes(x.id)) : store.scenes.filter((x) => !chapterOf(x.id));
     const bar = chapters.length ? `<div class="chapter-bar">${chapters.map((c) => `<button class="chapter-chip ${c.id === selectedGroup ? "is-selected" : ""}" data-group="${esc(c.id)}"><span class="chip-id">${esc(c.id)}</span>${esc(c.title)}</button>`).join("")}<button class="chapter-chip ${selectedGroup === "" ? "is-selected" : ""}" data-group=""><span class="chip-id">NOW</span>최근 장면</button></div>` : "";
-    const shelf = inGroup.map((s2) => {
-      const i = store.scenes.indexOf(s2);
-      const outside = firstInside == null || s2.start < firstInside;
-      return `<button class="file-index ${s2.id === selectedScene ? "is-selected" : ""} ${outside ? "" : "is-current"}" data-scene="${esc(s2.id)}">
-          <span class="file-code">${esc(s2.id)}<span class="file-range">메시지 ${s2.start}~${s2.end}</span></span><span class="file-spine">SCENE ${String(i + 1).padStart(3, "0")}</span>
-          <h3>${esc(s2.title)}</h3><span class="barcode"></span>
-          <span class="file-foot"><span>${esc((s2.time || "").split(/\s+/).slice(0, 2).join(" "))}</span><span>${s2.edited ? "고침" : ""}</span></span></button>`;
+    const shelf = inGroup.map((s) => {
+      const i = store.scenes.indexOf(s);
+      const outside = firstInside == null || s.start < firstInside;
+      return `<button class="file-index ${s.id === selectedScene ? "is-selected" : ""} ${outside ? "" : "is-current"}" data-scene="${esc(s.id)}">
+          <span class="file-code">${esc(s.id)}<span class="file-range">메시지 ${s.start}~${s.end}</span></span><span class="file-spine">SCENE ${String(i + 1).padStart(3, "0")}</span>
+          <h3>${esc(s.title)}</h3><span class="barcode"></span>
+          <span class="file-foot"><span>${esc((s.time || "").split(/\s+/).slice(0, 2).join(" "))}</span><span>${s.edited ? "고침" : ""}</span></span></button>`;
     }).join("");
     const s = inGroup.find((x) => x.id === selectedScene);
     const arcs = store.arcs || [];
@@ -6790,10 +6920,10 @@ pre{font-size:12.5px!important;line-height:1.85!important}
     if (!info)
       return emptyRoom();
     const threads = info.threads || [];
-    const open2 = threads.filter((t) => t.status === "open");
+    const open = threads.filter((t) => t.status === "open");
     const closed = threads.filter((t) => t.status !== "open");
-    const groups = KIND_ORDER.map((k) => [k, open2.filter((t) => t.kind === k)]).filter(([, l]) => l.length);
-    return `<div class="eyebrow">LEDGER · ${open2.length} OPEN</div><h1>아직 끝나지 않은 일</h1>
+    const groups = KIND_ORDER.map((k) => [k, open.filter((t) => t.kind === k)]).filter(([, l]) => l.length);
+    return `<div class="eyebrow">LEDGER · ${open.length} OPEN</div><h1>아직 끝나지 않은 일</h1>
       <p class="intro">약속·감정·상태·비밀·미해결 일입니다. 항목을 누르면 제목과 설명을 고치실 수 있고, 잘못 닫힌 항목은 다시 열고 끝난 일은 닫으실 수 있습니다. 직접 고친 내용은 리롤해도 유지됩니다.</p>
       ${groups.length ? groups.map(([k, l]) => `<div class="paper"><h2>${KIND[k]} · ${l.length}</h2>${l.map(threadRow).join("")}</div>`).join("") : '<div class="empty">열린 항목이 없습니다.</div>'}
       ${closed.length ? `<details class="paper"><summary>닫힌 항목 ${closed.length}개</summary>${closed.map(threadRow).join("")}</details>` : ""}`;
@@ -6934,11 +7064,11 @@ pre{font-size:12.5px!important;line-height:1.85!important}
   function inspector() {
     if (!info)
       return "";
-    const open2 = (info.threads || []).filter((t) => t.status === "open");
+    const open = (info.threads || []).filter((t) => t.status === "open");
     return `<div class="rail-title">이 방의 기억</div>
       <div class="rail-stat"><b>${info.scenes?.count ?? 0}</b><small>장면<br>메시지 ${info.scenes?.coveredThrough ?? "-"}번까지</small></div>
-      <div class="rail-stat"><b>${open2.filter((t) => t.kind === "emotion").length}</b><small>풀리지 않은 감정</small></div>
-      <div class="rail-stat"><b>${open2.filter((t) => t.kind === "promise").length}</b><small>지켜야 할 약속</small></div>
+      <div class="rail-stat"><b>${open.filter((t) => t.kind === "emotion").length}</b><small>풀리지 않은 감정</small></div>
+      <div class="rail-stat"><b>${open.filter((t) => t.kind === "promise").length}</b><small>지켜야 할 약속</small></div>
       <div class="rail-divider"></div>
       <div class="rail-note">${icon("spark")}<h3>기억은 확장 저장소에 있습니다</h3><p>여기서 고친 내용은 확장의 저장소에 바로 저장되고, 다음 답변부터 반영됩니다.</p></div>
       <div class="rail-footer">기억 서재 · 기억 모듈판 v${VERSION}</div>`;
@@ -6951,6 +7081,7 @@ pre{font-size:12.5px!important;line-height:1.85!important}
     root.host.setAttribute("data-font", font);
     root.querySelector("#panel").classList.toggle("is-running", Boolean(busy || info && running()));
     root.querySelector("#panel").hidden = !open;
+    LV.onOpen?.(open);
     if (!open)
       return;
     for (const b of root.querySelectorAll("nav button"))
@@ -7078,9 +7209,9 @@ pre{font-size:12.5px!important;line-height:1.85!important}
         const box = root.querySelector(`[data-thread="${CSS.escape(id)}"]`);
         const body = {};
         for (const f of ["title", "detail", "need", "unaware", "guess", "dueDate", "dueTime"]) {
-          const el2 = box?.querySelector(`[data-f="${f}"]`);
-          if (el2)
-            body[f] = el2.value;
+          const el = box?.querySelector(`[data-f="${f}"]`);
+          if (el)
+            body[f] = el.value;
         }
         return act(() => api("POST", `/chats/${chat}/threads/${encodeURIComponent(id)}/edit`, body), `${id} 항목을 저장했습니다.`);
       }
@@ -7443,6 +7574,9 @@ function setup(ctx, opts = {}) {
   const chatListeners = new Set;
   const usedListeners = new Set;
   let alive = true;
+  const guard = createOverlayGuard({ doc, win });
+  const anonGuard = guard.register({ label: "익명 커뮤니티 닫기", close: () => anon?.close() });
+  const memoryGuard = guard.register({ label: "기억 서재 닫기", close: () => memory?.close(), escape: true });
   const getChatId = () => {
     try {
       const c = ctx.getActiveChat?.();
@@ -7495,6 +7629,7 @@ function setup(ctx, opts = {}) {
     css: ANON_OVERRIDES,
     activeChatId: getChatId,
     mountHost,
+    onOpen: (open) => anonGuard.sync(open),
     onChat: (fn) => {
       chatListeners.add(fn);
       return () => chatListeners.delete(fn);
@@ -7526,6 +7661,7 @@ function setup(ctx, opts = {}) {
     fetch: createFetch(link),
     activeChatId: getChatId,
     mountHost,
+    onOpen: (open) => memoryGuard.sync(open),
     toggle: null
   };
   const seedTheme = () => {
@@ -7586,6 +7722,9 @@ function setup(ctx, opts = {}) {
         h.remove();
       } catch {}
     }
+    try {
+      guard.dispose();
+    } catch {}
     link.dispose();
   };
 }

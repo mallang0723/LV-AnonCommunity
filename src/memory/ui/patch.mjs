@@ -48,6 +48,8 @@ export function patchMemory({ runtime, uiCss, themeCss, version }) {
     s = replaceAnchor(s, '<p class="hint">기억 모듈 업데이트는 설치할 때와 같은 명령을 다시 실행하시면 됩니다.</p>', '<p class="hint">이 화면은 확장 \\u201c익명 커뮤니티 + 기억 서재\\u201d의 일부입니다. 업데이트는 루미버스 확장 관리에서 합니다.</p>', { name: 'wording update' });
     s = replaceAnchor(s, '<h3>기억은 서버에 있습니다</h3><p>여기서 고친 내용은 서버의 기억 모듈에 바로 저장되고, 다음 답변부터 반영됩니다.</p>', '<h3>기억은 확장 저장소에 있습니다</h3><p>여기서 고친 내용은 확장의 저장소에 바로 저장되고, 다음 답변부터 반영됩니다.</p>', { name: 'wording rail' });
     s = replaceAnchor(s, '지나간 대화를 장면·사실·장부로 정리해, 답변할 때마다 필요한 기억을 넣어 주는 서버 기억 모듈입니다.', '지나간 대화를 장면·사실·장부로 정리해, 답변할 때마다 필요한 기억을 넣어 주는 기억 서재입니다.', { name: 'wording intro' });
+    // the shell's overlay guard (floating close button, back button, Escape) is told whenever the panel is (re)drawn open or closed
+    s = replaceAnchor(s, "    root.querySelector('#panel').hidden = !open;\n    if (!open) return;", "    root.querySelector('#panel').hidden = !open;\n    LV.onOpen?.(open);\n    if (!open) return;", { name: 'open state hook' });
     // return a handle instead of installing at evaluation time
     s = replaceAnchor(s, '  install();\n  host.onCleanup?.(cleanup);\n})();', '  install();\n  host.onCleanup?.(cleanup);\n  return { toggle: () => LV.toggle(), open: () => { if (!open) LV.toggle(); }, close: () => { if (open) { open = false; render(); } }, isOpen: () => open, dispose: cleanup, setRoom: id => { room = id; } };\n}', { name: 'iife close' });
     return s;

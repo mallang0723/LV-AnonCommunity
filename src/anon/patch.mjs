@@ -89,7 +89,9 @@ export function patchAnon(source, { vm = false } = {}) {
     s = replaceAnchor(s, 'state.saveError=null;refreshSaveNotice();return true;', 'state.saveError=null;refreshSaveNotice();lvSchedulePush();return true;', { name: 'push after save' });
     // the fetch hook becomes the material hand-over
     s = replaceRange(s, '  function installRpMaterialHook() {', '  function cleanup() {', MATERIAL, 'rp material hook');
+    // the shell's overlay guard (floating close button, back button) is told whenever the panel is (re)drawn open or closed
+    s = replaceAnchor(s, '    panel.hidden = !state.open;\n    if (!state.open) { panel.replaceChildren(); return; }', '    panel.hidden = !state.open;\n    LV.onOpen?.(state.open);\n    if (!state.open) { panel.replaceChildren(); return; }', { name: 'open state hook' });
     // return a handle instead of an immediately-invoked function
     s = replaceAnchor(s, '  else installDom();\n})();', vm ? '  else installDom();\n})();' : '  else installDom();\n  return { open: () => openApp(), close: () => closeApp(), dispose: cleanup, isOpen: () => state.open, refreshMaterial: () => lvSchedulePush(0) };\n}', { name: 'iife close' });
-    return vm ? `const NULL_LV = { activeChatId: () => "", mountHost() {}, onChat: () => () => {}, setRpMaterial: async () => {}, onRpMaterialUsed: () => () => {}, css: "" };\n${s}` : s;
+    return vm ? `const NULL_LV = { activeChatId: () => "", mountHost() {}, onChat: () => () => {}, setRpMaterial: async () => {}, onRpMaterialUsed: () => () => {}, onOpen() {}, css: "" };\n${s}` : s;
 }

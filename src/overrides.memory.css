@@ -15,6 +15,9 @@
 :host([data-theme=dark]) #panel .record-link .chip-id{color:#ece8df!important}
 /* narrow screens: the 8 tabs wrap onto two rows instead of a sideways-scrolling strip (no nested scroll box) */
 @media(max-width:720px){
+  #panel{padding-top:env(safe-area-inset-top,0px)!important;height:100dvh!important}
+  /* the shell's floating close button (src/overlay-guard.js) replaces the in-panel one, which can sit under a status bar / notch */
+  #panel #close{visibility:hidden!important}
   #panel .sidebar{overflow:visible!important}
   #panel .sidebar nav{flex-wrap:wrap!important;overflow:visible!important;gap:4px!important}
   #panel .sidebar nav button{flex:1 1 calc(25% - 4px)!important;min-width:0!important;justify-content:center!important;white-space:normal!important;text-align:center;line-height:1.25;padding:6px 4px!important}

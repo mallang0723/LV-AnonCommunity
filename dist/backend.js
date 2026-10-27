@@ -18,7 +18,7 @@ var __toESM = (mod, isNodeMode, target) => {
       return cached;
   }
   target = mod != null ? __create(__getProtoOf(mod)) : {};
-  const to = isNodeMode || !mod || !mod.__esModule ? __defProp(target, "default", { value: mod, enumerable: true }) : target;
+  const to = isNodeMode || !mod || !mod.__esModule || !__hasOwnProp.call(mod, "default") ? __defProp(target, "default", { value: mod, enumerable: true }) : target;
   if (mod && typeof mod === "object" || typeof mod === "function") {
     for (let key of __getOwnPropNames(mod))
       if (!__hasOwnProp.call(to, key))
@@ -1081,8 +1081,8 @@ why: done = \uC57D\uC18D\uC774\uB098 \uBBF8\uD574\uACB0 \uC77C\uC758 \uAE30\uB85
     const d = new Date(Date.UTC(year, Number(m[2]) - 1, Number(m[3])));
     return Number.isNaN(d.getTime()) || d.getUTCDate() !== Number(m[3]) ? null : d.toISOString().slice(0, 10);
   }
-  function addDays(iso2, days) {
-    const d = new Date(`${iso2}T00:00:00Z`);
+  function addDays(iso, days) {
+    const d = new Date(`${iso}T00:00:00Z`);
     d.setUTCDate(d.getUTCDate() + days);
     return d.toISOString().slice(0, 10);
   }
@@ -1444,8 +1444,8 @@ ${lines.join(`
     const at = storyTime([message].filter(Boolean));
     if (!at || Number(at.slice(11, 13)) >= 6)
       return value;
-    const said2 = [item?.detail, item?.title, item?.now, ...(evidence || []).map((e) => e.text)].join(" ");
-    if (!/\uB0B4\uC77C|tomorrow/i.test(said2))
+    const said = [item?.detail, item?.title, item?.now, ...(evidence || []).map((e) => e.text)].join(" ");
+    if (!/\uB0B4\uC77C|tomorrow/i.test(said))
       return value;
     const today = at.slice(0, 10);
     const next = addDays(today, 1);
@@ -1455,23 +1455,23 @@ ${lines.join(`
       return { from: today, to: addDays(value.to, -1) };
     return value;
   }
-  function dayLabel(iso2) {
-    const d = new Date(`${iso2}T00:00:00Z`);
-    return `${iso2.slice(2)} (${WEEKDAYS[d.getUTCDay()]})`;
+  function dayLabel(iso) {
+    const d = new Date(`${iso}T00:00:00Z`);
+    return `${iso.slice(2)} (${WEEKDAYS[d.getUTCDay()]})`;
   }
   function formatPeriod(period, today = null) {
     if (!period)
       return "";
-    const span2 = `${dayLabel(period.from)}~${dayLabel(period.to)}`;
+    const span = `${dayLabel(period.from)}~${dayLabel(period.to)}`;
     if (!today)
-      return span2;
+      return span;
     const total = Math.round((Date.parse(period.to) - Date.parse(period.from)) / 86400000) + 1;
     const day = Math.round((Date.parse(today) - Date.parse(period.from)) / 86400000) + 1;
     if (day < 1)
-      return `${span2}, \uC544\uC9C1 \uC2DC\uC791 \uC804`;
+      return `${span}, \uC544\uC9C1 \uC2DC\uC791 \uC804`;
     if (day > total)
-      return `${span2}, \uAE30\uAC04 \uC9C0\uB0A8`;
-    return `${span2}, \uC9C0\uAE08 ${day}/${total}\uC77C\uC9F8`;
+      return `${span}, \uAE30\uAC04 \uC9C0\uB0A8`;
+    return `${span}, \uC9C0\uAE08 ${day}/${total}\uC77C\uC9F8`;
   }
   function beginBatch(ledger, firstIndex) {
     ledger.batches.push({ start: firstIndex, nextId: ledger.nextId, threads: JSON.parse(JSON.stringify(ledger.threads)), routine: JSON.parse(JSON.stringify(ledger.routine || [])) });
@@ -1656,12 +1656,12 @@ ${sections.join(`
   function compactLine(ledger, t, kind, today = ledger.storyDate) {
     const who = [t.who, t.toward].filter(Boolean).join("\u2192");
     const tail = t.kind === "emotion" && t.need ? ` (${t.cause ? `\uC6D0\uC778: ${shortQuote(t.cause, 90)} / ` : ""}\uD480\uB9AC\uB824\uBA74: ${t.need})` : t.latest?.text ? ` (\uCD5C\uADFC: ${shortQuote(t.latest.text, 80)})` : "";
-    const said2 = t.kind === "promise" && t.detail ? ` \u2014 ${shortQuote(t.detail, 100)}` : "";
+    const said = t.kind === "promise" && t.detail ? ` \u2014 ${shortQuote(t.detail, 100)}` : "";
     const when = t.kind === "emotion" ? "" : t.due ? ` [${t.kind === "pending" ? "\uAE30\uD55C" : "\uC57D\uC18D\uD55C \uB54C"}: ${formatDue(t.due, today)}]` : t.period ? ` [${formatPeriod(t.period, today)}]` : t.kind === "promise" && t.since ? ` [${t.since}]` : "";
-    const said22 = t.kind === "state" && t.detail ? ` \u2014 ${shortQuote(t.detail, 100)}` : "";
+    const said2 = t.kind === "state" && t.detail ? ` \u2014 ${shortQuote(t.detail, 100)}` : "";
     const marks = groupCast(ledger).length ? [t.unaware?.length ? `\uBAA8\uB984: ${t.unaware.join("\xB7")}` : null, t.guess?.length ? `\uC9D0\uC791\uB9CC: ${t.guess.join("\xB7")}` : null].filter(Boolean) : [];
     const unaware = marks.length ? ` [${marks.join(" / ")}]` : "";
-    const line = `- ${COMPACT_LABEL[kind]} ${who ? `${who}: ` : ""}${t.title}${said2}${said22}${when}${tail}${unaware}`;
+    const line = `- ${COMPACT_LABEL[kind]} ${who ? `${who}: ` : ""}${t.title}${said}${said2}${when}${tail}${unaware}`;
     return line;
   }
   function renderCompact(ledger, { maxChars = 2400, query = "", today = ledger?.storyDate || null } = {}) {
@@ -3132,7 +3132,7 @@ var require_scenes = __commonJS(function(exports, module) {
     let made = 0;
     for (const item of Array.isArray(result?.merged) ? result.merged : []) {
       const ids = [...new Set((Array.isArray(item?.from) ? item.from : []).map((x) => String(x).trim().toUpperCase().replace(/^(\d+)$/, "F$1")))];
-      const sources = ids.map((id2) => pool.get(id2)).filter(Boolean);
+      const sources = ids.map((id) => pool.get(id)).filter(Boolean);
       const text = stripAbout(cleanText(item?.text, 320), about);
       if (!text || sources.length < 2 || sources.length !== ids.length || sources.some((f) => used.has(f.id)))
         continue;

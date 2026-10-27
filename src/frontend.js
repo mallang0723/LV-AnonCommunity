@@ -1,6 +1,7 @@
 // 익명 커뮤니티 + 기억 서재 (Lumiverse) — frontend entry: wires the link to the backend, the two original screens and the shell.
 import { createLink, createMarinara, createFetch } from './shim/marinara.js';
 import { createShell } from './shell.js';
+import { createOverlayGuard } from './overlay-guard.js';
 import { mountAnon } from './anon/ui.generated.js';
 import { mountMemory } from './memory/ui/runtime.generated.js';
 import { ANON_OVERRIDES, MEMORY_OVERRIDES } from './style.js';
@@ -13,6 +14,9 @@ export function setup(ctx, opts = {}) {
     const chatListeners = new Set();
     const usedListeners = new Set();
     let alive = true;
+    const guard = createOverlayGuard({ doc, win });
+    const anonGuard = guard.register({ label: '익명 커뮤니티 닫기', close: () => anon?.close() });
+    const memoryGuard = guard.register({ label: '기억 서재 닫기', close: () => memory?.close(), escape: true });
 
     /** The chat the user is looking at. Subscriptions give no first value (AGENTS 2): read it when needed. */
     const getChatId = () => {
@@ -33,6 +37,7 @@ export function setup(ctx, opts = {}) {
         css: ANON_OVERRIDES,
         activeChatId: getChatId,
         mountHost,
+        onOpen: open => anonGuard.sync(open),
         onChat: fn => { chatListeners.add(fn); return () => chatListeners.delete(fn); },
         onRpMaterialUsed: fn => { usedListeners.add(fn); return () => usedListeners.delete(fn); },
         setRpMaterial: async (chatId, material) => { try { await link.call('POST', 'anon/rp-material', { chatId, ...material }); } catch { /* backend busy: the next push repeats it */ } },
@@ -47,6 +52,7 @@ export function setup(ctx, opts = {}) {
         fetch: createFetch(link),
         activeChatId: getChatId,
         mountHost,
+        onOpen: open => memoryGuard.sync(open),
         toggle: null,
     };
     const seedTheme = () => {
@@ -75,6 +81,7 @@ export function setup(ctx, opts = {}) {
         try { memory?.dispose(); } catch { /* ignore */ }
         try { runCleanups(); } catch { /* ignore */ }
         for (const h of hosts) { try { h.remove(); } catch { /* ignore */ } }
+        try { guard.dispose(); } catch { /* ignore */ }
         link.dispose();
     };
 }

@@ -20,9 +20,10 @@ const pw = await import(process.env.PLAYWRIGHT_MODULE || 'playwright').catch(e =
 const only = (process.env.QA_ONLY || '').split(',').filter(Boolean);                       // e.g. insecure or firefox-360x460-secure
 const originsWanted = (process.env.QA_ORIGINS || '').split(',').filter(Boolean);
 const shotDir = process.env.QA_SHOT_DIR || path.join(os.homedir(), 'qa-work/marinara-anon-lv/qa-shots');
-const VIEWPORTS = [{ width: 360, height: 460, touch: true }, { width: 360, height: 740, touch: true }, { width: 1280, height: 800, touch: false }];
+const VIEWPORTS = [{ width: 360, height: 460, touch: true }, { width: 360, height: 740, touch: true }, { width: 390, height: 844, touch: true }, { width: 1280, height: 800, touch: false }];
 const HOST_THEMES = ['default-dark', 'lumiverse-light'];
-const parts = (process.env.QA_PARTS || 'drawer,memory,anon').split(',');
+const parts = (process.env.QA_PARTS || 'drawer,memory,anon,guard').split(',');
+const innerWidthOf = vp => vp.width;
 const root = process.cwd();
 const qa = await createQaServer(root);
 const server = createServer(async (req, res) => {
@@ -244,6 +245,58 @@ try {
         }
         if (parts.includes('anon')) await step('anon: closes', async () => { await click('anon', '[data-act="close-app"]', 'close'); });
 
+
+        // ----- the way out: floating close button (phones), Android back button, Escape (desktop) -----
+        if (parts.includes('guard')) {
+            const OPEN = {
+                anon: async () => { await page.evaluate(async () => { await fetch('./__cmd?id=open-community&chat=chat-a'); }); await page.waitForFunction(() => { const p = document.querySelector('#acm-root-v2')?.shadowRoot?.querySelector('.panel'); return p && !p.hidden; }, null, { timeout: 8000 }); },
+                memory: async () => { await page.evaluate(() => { document.getElementById('extras-btn').click(); }); await sleep(100); await page.evaluate(() => qa.clickAction('memory-open')); await page.waitForFunction(() => { const p = document.querySelector('#memory-module-library')?.shadowRoot?.querySelector('#panel'); return p && !p.hidden; }, null, { timeout: 8000 }); },
+            };
+            const isOpen = key => page.evaluate(k => { const r = k === 'anon' ? document.querySelector('#acm-root-v2')?.shadowRoot?.querySelector('.panel') : document.querySelector('#memory-module-library')?.shadowRoot?.querySelector('#panel'); return !!r && !r.hidden; }, key);
+            const guardInfo = () => page.evaluate(() => {
+                const h = document.getElementById('am-overlay-guard'); const b = h?.shadowRoot?.querySelector('button'); if (!b) return null;
+                const r = b.getBoundingClientRect(), cs = getComputedStyle(b);
+                const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+                return { w: r.width, h: r.height, right: innerWidth - r.right, top: r.top, shown: cs.display !== 'none' && r.width > 0, hit: hit === h, label: b.getAttribute('aria-label'), bg: cs.backgroundColor, fg: cs.color, histLen: history.length };
+            });
+            for (const key of ['anon', 'memory']) {
+                for (const theme of HOST_THEMES) {
+                    await setHost(theme);
+                    await step(`${key} close control [${theme}]`, async () => {
+                        await OPEN[key](); await sleep(500);
+                        const g = await guardInfo();
+                        if (vp.touch) {
+                            if (!g || !g.shown) throw Error('no visible close button on a phone viewport');
+                            if (g.w < 43.5 || g.h < 43.5) throw Error(`close button too small ${g.w}x${g.h}`);
+                            if (g.top < 0 || g.right < 0 || g.right > 24 || g.top > 24) throw Error(`close button not in the top-right corner (top ${g.top}, right ${g.right})`);
+                            if (!g.hit) throw Error('close button is covered by something (elementFromPoint misses it)');
+                            await page.screenshot({ path: path.join(shotDir, `${tag}-${theme}-${key}-closer.png`) });
+                            await page.mouse.click(innerWidthOf(vp) - g.right - g.w / 2, g.top + g.h / 2);
+                            await sleep(400);
+                            if (await isOpen(key)) throw Error('overlay still open after tapping the close button');
+                            if (await guardInfo()) throw Error('close button still in the page after closing');
+                            // closing leaves no stale history entry on top, and reopening works with the state kept
+                            const st = await page.evaluate(() => history.state && history.state.__amOverlay);
+                            if (st) throw Error('history entry of the overlay left behind: ' + st);
+                            await OPEN[key](); await sleep(300);
+                            if (!(await guardInfo())?.shown) throw Error('close button missing after reopening');
+                            // Android back button / back gesture
+                            await page.evaluate(() => history.back()); await sleep(500);
+                            if (await isOpen(key)) throw Error('overlay still open after the back button');
+                            if (await guardInfo()) throw Error('close button still shown after back');
+                            await OPEN[key](); await sleep(300);
+                            if (!(await isOpen(key))) throw Error('could not reopen after back');
+                            await page.mouse.click(innerWidthOf(vp) - g.right - g.w / 2, g.top + g.h / 2); await sleep(300);
+                        } else {
+                            if (g && g.shown) throw Error('floating close button should be hidden on a desktop mouse viewport');
+                            await page.keyboard.press('Escape'); await sleep(400);
+                            if (await isOpen(key)) throw Error('Escape did not close the overlay on desktop');
+                        }
+                        if (await isOpen(key)) throw Error('overlay left open');
+                    });
+                }
+            }
+        }
         // ----- RP material path: the pinned post reaches the backend -----
         if (parts.includes('anon')) await step('anon: the pinned post is handed to the backend', async () => {
             const r = await page.evaluate(async () => (await (await fetch('./__rpc', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ frame: { requestId: 'q2', type: 'api', method: 'GET', path: 'anon/rp-material/chat-a' }, user: 'qa-user' }) })).json()).replies[0].data);

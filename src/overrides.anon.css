@@ -21,3 +21,8 @@
 :host .panel[data-color=dark] :is(.set small,.room small,.room-row small){color:#c0c0c0!important}
 /* the pressed state of the RP-mode / priority buttons uses the theme accent as background; in some themes that is nearly the text colour */
 :host .panel :is(.rp-archive-tools,.rp-lore-preview) button[aria-pressed=true]{background:#1f2a6b!important;color:#fff!important;border-color:#fff!important}
+/* phone: the panel is the whole visible screen (never 100vh, which is taller than the visible area under a browser bar) and its top bar
+   keeps clear of a status bar / notch; the floating close button of the shell (src/overlay-guard.js) sits on the top bar's close slot */
+@media(max-width:640px){:host .panel{inset:0!important;height:auto!important;max-height:none!important}}
+:host .panel .top{padding-top:env(safe-area-inset-top,0px)}
+:host .panel .top-row{padding-right:max(6px,env(safe-area-inset-right,0px))}
