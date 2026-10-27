@@ -195,7 +195,7 @@ export function createHostAdapter(api, { log = () => {} } = {}) {
     // ---- T: embeddings ----
     async function embeddingConnections(userId) {
         need(userId);
-        if (!api.embeddings?.listConnections) return [];
+        if (!api.embeddings?.listConnections) throw Object.assign(new Error('이 루미버스는 임베딩 API를 제공하지 않습니다.'), { code: 'permission' });
         return call(() => api.embeddings.listConnections({ userId }));
     }
     async function embed(userId, { texts, connectionId, inputType, signal }) {

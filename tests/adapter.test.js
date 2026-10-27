@@ -134,3 +134,10 @@ test('embeddings: input_type and connection id are passed; denied permission is 
     const d = mk({ denied: ['embeddings'] });
     await assert.rejects(() => d.a.embed(U, { texts: ['가'] }), e => e.code === 'permission');
 });
+
+test('manifest requests only permissions older Lumiverse builds know (no embeddings)', async () => {
+    const { readFileSync } = await import('node:fs');
+    const m = JSON.parse(readFileSync(new URL('../spindle.json', import.meta.url), 'utf8'));
+    assert.deepEqual([...m.permissions].sort(), ['characters', 'chat_mutation', 'chats', 'generation', 'interceptor', 'personas', 'ui_panels', 'world_books']);
+    assert.ok(!m.permissions.includes('embeddings'));
+});

@@ -38,3 +38,6 @@
 원작에 대한 소유권을 주장하지 않습니다. 원작에 대한 모든 권리는 원작자에게 있습니다.
 This is an unofficial personal port. It is not affiliated with or endorsed by the original author, Lumiverse or Marinara,
 and makes no ownership claim over the original work.
+
+Note on permissions: the manifest does not request `embeddings` (meaning-based recall). Older Lumiverse builds (e.g. 1.2.5 main) reject
+that permission name at startup. Semantic recall via embeddings needs a newer Lumiverse and is currently not requested.

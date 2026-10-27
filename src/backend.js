@@ -33,7 +33,7 @@ export function start(api, options = {}) {
     registerMemoryRoutes(router, service);
     registerApi(router, service);
     anon.registerRoutes(router);
-    router.add('GET', 'ext/info', async ({ userId }) => ({ version: service.VERSION, permissions: Object.fromEntries(['generation', 'chats', 'chat_mutation', 'characters', 'personas', 'world_books', 'interceptor', 'embeddings', 'ui_panels'].map(p => [p, api.permissions?.has ? api.permissions.has(p) : true])), userId: !!userId }));
+    router.add('GET', 'ext/info', async ({ userId }) => ({ version: service.VERSION, permissions: Object.fromEntries(['generation', 'chats', 'chat_mutation', 'characters', 'personas', 'world_books', 'interceptor', 'ui_panels'].map(p => [p, api.permissions?.has ? api.permissions.has(p) : true])), userId: !!userId }));
     router.add('POST', 'ext/settings', async ({ userId, body }) => {
         const um = service.forUser(userId);
         await um.ready();

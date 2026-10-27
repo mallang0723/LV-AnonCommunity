@@ -323,7 +323,7 @@ export function createMemoryService({ host, store, log = () => {}, now = () => D
                     }
                 }
             } catch (e) {
-                error = e?.code === 'permission' ? `임베딩(embeddings) 권한이 없어 뜻으로 찾기는 꺼져 있습니다. 확장 권한에서 허용해 주세요.` : String(e?.message || e);
+                error = e?.code === 'permission' ? `임베딩(embeddings) 권한이 없거나 이 루미버스가 임베딩 API를 지원하지 않아 뜻으로 찾기는 꺼져 있습니다(기억 회상은 뜻 검색 없이 동작). 새 루미버스로 올리면 쓸 수 있습니다.` : String(e?.message || e);
             }
             embedSource = { key, at: now(), value, error };
             return value;

@@ -4169,7 +4169,7 @@ function createHostAdapter(api, { log = () => {} } = {}) {
   async function embeddingConnections(userId) {
     need(userId);
     if (!api.embeddings?.listConnections)
-      return [];
+      throw Object.assign(new Error("\uC774 \uB8E8\uBBF8\uBC84\uC2A4\uB294 \uC784\uBCA0\uB529 API\uB97C \uC81C\uACF5\uD558\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4."), { code: "permission" });
     return call(() => api.embeddings.listConnections({ userId }));
   }
   async function embed(userId, { texts, connectionId, inputType, signal }) {
@@ -4546,7 +4546,7 @@ ${reply.slice(-800)}
           }
         }
       } catch (e) {
-        error = e?.code === "permission" ? `\uC784\uBCA0\uB529(embeddings) \uAD8C\uD55C\uC774 \uC5C6\uC5B4 \uB73B\uC73C\uB85C \uCC3E\uAE30\uB294 \uAEBC\uC838 \uC788\uC2B5\uB2C8\uB2E4. \uD655\uC7A5 \uAD8C\uD55C\uC5D0\uC11C \uD5C8\uC6A9\uD574 \uC8FC\uC138\uC694.` : String(e?.message || e);
+        error = e?.code === "permission" ? `\uC784\uBCA0\uB529(embeddings) \uAD8C\uD55C\uC774 \uC5C6\uAC70\uB098 \uC774 \uB8E8\uBBF8\uBC84\uC2A4\uAC00 \uC784\uBCA0\uB529 API\uB97C \uC9C0\uC6D0\uD558\uC9C0 \uC54A\uC544 \uB73B\uC73C\uB85C \uCC3E\uAE30\uB294 \uAEBC\uC838 \uC788\uC2B5\uB2C8\uB2E4(\uAE30\uC5B5 \uD68C\uC0C1\uC740 \uB73B \uAC80\uC0C9 \uC5C6\uC774 \uB3D9\uC791). \uC0C8 \uB8E8\uBBF8\uBC84\uC2A4\uB85C \uC62C\uB9AC\uBA74 \uC4F8 \uC218 \uC788\uC2B5\uB2C8\uB2E4.` : String(e?.message || e);
       }
       embedSource = { key, at: now(), value, error };
       return value;
@@ -6217,7 +6217,7 @@ function start(api, options = {}) {
   registerMemoryRoutes(router, service);
   registerApi(router, service);
   anon.registerRoutes(router);
-  router.add("GET", "ext/info", async ({ userId }) => ({ version: service.VERSION, permissions: Object.fromEntries(["generation", "chats", "chat_mutation", "characters", "personas", "world_books", "interceptor", "embeddings", "ui_panels"].map((p) => [p, api.permissions?.has ? api.permissions.has(p) : true])), userId: !!userId }));
+  router.add("GET", "ext/info", async ({ userId }) => ({ version: service.VERSION, permissions: Object.fromEntries(["generation", "chats", "chat_mutation", "characters", "personas", "world_books", "interceptor", "ui_panels"].map((p) => [p, api.permissions?.has ? api.permissions.has(p) : true])), userId: !!userId }));
   router.add("POST", "ext/settings", async ({ userId, body }) => {
     const um = service.forUser(userId);
     await um.ready();

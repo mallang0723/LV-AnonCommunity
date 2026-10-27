@@ -8,7 +8,7 @@
   "description": "루미버스용 · 비공식 개인 이식, 재배포 금지 (원 공유글 기준 MIT, 개인용 비공개 포팅)",
   "minimum_lumiverse_version": "1.2.5",
   "interceptorTimeoutMs": 30000,
-  "permissions": ["generation", "chats", "chat_mutation", "characters", "personas", "world_books", "interceptor", "embeddings", "ui_panels"],
+  "permissions": ["generation", "chats", "chat_mutation", "characters", "personas", "world_books", "interceptor", "ui_panels"],
   "entry_backend": "dist/backend.js",
   "entry_frontend": "dist/frontend.js"
 }

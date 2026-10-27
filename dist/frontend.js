@@ -231,7 +231,7 @@ var STYLE = `
 // src/shell.js
 var TITLE_ANON = "익명 커뮤니티";
 var TITLE_MEMORY = "기억 서재";
-var NEED = { generation: "생성(generation)", chats: "채팅(chats)", chat_mutation: "메시지(chat_mutation)", characters: "캐릭터(characters)", personas: "페르소나(personas)", world_books: "월드북(world_books)", interceptor: "기억 주입(interceptor)", embeddings: "뜻으로 찾기(embeddings)" };
+var NEED = { generation: "생성(generation)", chats: "채팅(chats)", chat_mutation: "메시지(chat_mutation)", characters: "캐릭터(characters)", personas: "페르소나(personas)", world_books: "월드북(world_books)", interceptor: "기억 주입(interceptor)" };
 var ICON_ANON = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg>';
 var ICON_MEMORY = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11M9 8h6"/></svg>';
 function createShell(ctx, { link, getChatId, openAnon, openMemory, doc = globalThis.document }) {
