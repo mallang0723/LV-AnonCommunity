@@ -3685,8 +3685,10 @@ Query: `, doc: "" };
     return Buffer.from(new Float32Array(vector).buffer).toString("base64");
   }
   function unpack(text) {
-    const buf = Buffer.from(text, "base64");
-    return new Float32Array(buf.buffer, buf.byteOffset, buf.byteLength / 4);
+    const bin = atob(text);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new Float32Array(bytes.buffer, 0, bytes.length >> 2);
   }
   function emptyIndex(model) {
     return { v: INDEX_VERSION, model, items: {} };

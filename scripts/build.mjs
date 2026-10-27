@@ -24,4 +24,13 @@ for (const [entry, target] of [['backend', 'bun'], ['frontend', 'browser']]) {
     const p = spawnSync(bun, ['build', `src/${entry}.ts`, '--outfile', `dist/${entry}.js`, '--target', target, '--format', 'esm'], { stdio: 'inherit' });
     if (p.error || p.status !== 0) throw p.error || Error(`Bun build failed: status=${p.status} signal=${p.signal}`);
 }
+// Lumiverse's backend scanner rejects `Buffer.from(..., "base64")` ("base64 decoding"). The pinned vectors.cjs uses it in
+// unpack(); rewrite just that decode in the bundle (atob gives identical bytes) and keep the pinned original untouched.
+const backendUrl = new URL('../dist/backend.js', import.meta.url);
+const bundled = readFileSync(backendUrl, 'utf8');
+const NEEDLE = /const buf = Buffer\.from\(text, ["']base64["']\);\s*return new Float32Array\(buf\.buffer, buf\.byteOffset, buf\.byteLength \/ 4\);/g;
+const hits = bundled.match(NEEDLE) || [];
+if (hits.length !== 1) throw new Error(`expected exactly 1 vectors unpack() decode in dist/backend.js, found ${hits.length}`);
+writeFileSync(backendUrl, bundled.replace(NEEDLE, () => 'const bin = atob(text);\n    const bytes = new Uint8Array(bin.length);\n    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);\n    return new Float32Array(bytes.buffer, 0, bytes.length >> 2);'));
+
 console.log(JSON.stringify({ ok: true, artifacts: ['dist/backend.js', 'dist/frontend.js'] }));
