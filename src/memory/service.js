@@ -6,7 +6,8 @@
 // Replaced: the Marinara engine (db / storage / provider-registry) by the host adapter, files by userStorage (src/common/store.js),
 // Fastify routes by src/memory/routes.js, the preHandler/onResponse hooks by the interceptor and GENERATION_ENDED
 // (src/backend.js), process.env knobs by `tunables` / settings, the game-state tracker clock by the date lines in the messages.
-// Dropped: speaker-tag repair (Marinara only), tracker snapshots, the Marinara health/patch report.
+// Dropped: speaker-tag repair and generation instructions (Marinara only), tracker snapshots, the Marinara health/patch report.
+// Added (upstream 74310e7): branch inheritance, driven by the host CHAT_FORKED event instead of the Fastify onSend hook (inheritBranch).
 //
 // Every public function works for ONE user (operator-scoped install): `service.forUser(userId)`.
 // The sync parts of the original (renderLedger, settings) read in-memory caches; every async entry point first awaits
@@ -16,7 +17,7 @@ import S from './core/scenes.cjs';
 import R from './core/recall.cjs';
 import V from './core/vectors.cjs';
 
-export const VERSION = '0.1.0-lv.1';
+export const VERSION = '0.2.0-lv.1';
 export const RECALL_MODES = ['model', 'fast', 'off'];
 const CHAT_ID = /^[A-Za-z0-9_-]{1,128}$/;
 export function safeChatId(chatId) {
@@ -57,14 +58,14 @@ const RECALL_STYLES = {
     natural: {
         voice:
             'When something from the past bears on this moment, characters bring it up on their own, without waiting to be asked, the way people who share a past do: ' +
-            'a remark, a callback to something once said, a question, a choice made differently because of what happened. Keep it in their own voice and short; never recite it. ',
+            'a brief remark, a question, or a choice made differently because of what happened. Let shared knowledge remain implicit when it has already been expressed; no callback is required. ',
         end: 'Let what they remember show the way people show it: in what they say, notice and choose, on their own initiative when it fits.',
     },
     active: {
         voice:
-            'Characters actively live with their shared past: on their own initiative they bring up earlier promises, things once said, unresolved feelings and how things have changed, ' +
-            'tease or press about them, and let them steer what they do — whenever it fits the moment, in their own voice, never as a summary. ',
-        end: 'Their shared history should be felt in this reply: callbacks, kept or broken promises, old words brought back, in their own voice.',
+            'Characters readily act on their shared past and may initiate a relevant question, follow through on a promise, or respond to changed circumstances without waiting to be asked. ' +
+            'This can stay implicit in their choices and reactions; active remembering does not require spoken callbacks or another telling of an old incident. ',
+        end: 'Let relevant shared history inform a fresh response or action; leave already expressed memories implicit unless there is a new reason to mention them.',
     },
 };
 export { RECALL_STYLES };
@@ -76,6 +77,12 @@ function memoryHeader(style) {
         'Let it shape what they know, feel, assume and react to. Do not summarize, explain or narrate past events or backstory from it, ' +
         'and do not copy its numbers, dates or details into the prose just because they are listed here. ' +
         (RECALL_STYLES[style] || RECALL_STYLES.natural).voice +
+        'Remembering is not a requirement to mention a memory in every reply. Treat facts and anecdotes already expressed in the recent conversation as shared context: do not retell, paraphrase or re-explain them in narration, inner thoughts or dialogue merely because they remain relevant. ' +
+        'Mention them again only to answer an explicit question or requested correction, address a new development that changes their meaning, or support a decision that directly needs that detail now; use only the necessary part. ' +
+        'Scope a request to repeat or correct something to the specific answer the user asked to hear again. Correct or restate that answer only; do not replay its already explained background, origin story or supporting anecdote in narration, inner thoughts or dialogue. ' +
+        'Unless the user explicitly asks to revisit that past event itself, respond to the present request without reconstructing the event to justify the answer. A connection to the past can remain implicit in tone, familiarity, choices and reactions. ' +
+        'Do not repeatedly use the same remembered fact as the same rationale for similar advice or care. Keep continuity implicit in a new reaction or action instead. ' +
+        'When recalling an established event, preserve its dates, elapsed time, counts and circumstances; do not reconstruct or embellish them. ' +
         'Quoted lines are verbatim from the story. ' +
         'A character marked as not remembering a scene does not know what happened in it; one marked as remembering it only dimly holds just what "남은 기억" says, ' +
         'even though "그때" records what they really said and did. Others may remind them. ' +
@@ -91,9 +98,69 @@ function memoryFooter(style) {
     return (
         '[End of memory. Write the next reply from inside the moment, not from these notes: no recaps or explanations of the past, no listing what a character remembers. ' +
         (RECALL_STYLES[style] || RECALL_STYLES.natural).end +
+        ' Keep already expressed facts implicit unless the current turn needs them again; respond to what is new instead of restating the same memory in different words. A requested correction is not permission to retell its background.' +
         ']'
     );
 }
+/**
+ * Branch inheritance (upstream 74310e7 service.cjs branchMemory, same logic). Copy only the common prefix. Identity and evidence
+ * use chat-local message IDs / row numbers, so every pointer (including rollback snapshots) must follow the new messages.
+ * Never edits the source.
+ */
+export function branchMemory(ledger, scenes, source, target, messageIds) {
+    const prefix = [];
+    const ids = new Map();
+    const numbers = new Map();
+    for (let i = 0; i < source.length && i < target.length; i++) {
+        const a = source[i], b = target[i];
+        if (messageIds.get(a.id) !== b.id || a.h !== b.h || a.role !== b.role || a.speaker !== b.speaker || L.trackerChanged(a, b)) break;
+        prefix.push(a);
+        ids.set(a.id, b.id);
+        numbers.set(a.number, b.number);
+    }
+    const remap = value => {
+        if (Array.isArray(value)) return value.map(remap);
+        if (!value || typeof value !== 'object') return value;
+        const out = {};
+        for (const [key, val] of Object.entries(value)) {
+            if (key === 'number' && typeof val === 'number') {
+                if (!numbers.has(val)) throw Error('기억의 원문 참조가 분기 범위를 벗어났습니다.');
+                out[key] = numbers.get(val);
+            } else if ((key === 'messageId' || key === 'id') && ids.has(val)) out[key] = ids.get(val);
+            else out[key] = remap(val);
+        }
+        return out;
+    };
+    let nextLedger = ledger ? structuredClone(ledger) : null;
+    let ledgerReset = false;
+    if (nextLedger) {
+        const change = L.reconcile(nextLedger, prefix);
+        // An old fork can predate the bounded undo history. Re-read that ledger rather than inherit future events.
+        if (change.rebuild) { nextLedger = L.emptyLedger(); ledgerReset = true; }
+        delete nextLedger.needsRebuild;
+        delete nextLedger.verifiedBefore;
+        nextLedger = remap(nextLedger);
+        nextLedger.lastNumber = numbers.get(nextLedger.lastNumber) ?? null;
+        nextLedger.storyDate = L.storyDate(prefix.slice(0, nextLedger.processed.length)) || null;
+        nextLedger.storyTime = L.storyTime(prefix.slice(0, nextLedger.processed.length)) || null;
+    }
+    let nextScenes = scenes ? structuredClone(scenes) : null;
+    if (nextScenes) {
+        S.reconcileScenes(nextScenes, prefix);
+        const factIds = new Set(nextScenes.facts.map(f => f.id));
+        for (const f of nextScenes.facts) if (f.replacedBy && !factIds.has(f.replacedBy)) delete f.replacedBy;
+        // `start` is a message number on scenes/chapters, but an array offset on ledger snapshots.
+        for (const x of [...nextScenes.scenes, ...(nextScenes.chapters || [])]) {
+            if (!numbers.has(x.start) || !numbers.has(x.end)) throw Error('장면의 원문 범위를 분기에 연결하지 못했습니다.');
+            x.start = numbers.get(x.start);
+            x.end = numbers.get(x.end);
+        }
+        nextScenes.window = null;
+        nextScenes = remap(nextScenes);
+    }
+    return { ledger: nextLedger, scenes: nextScenes, matched: prefix.length, ledgerReset };
+}
+
 export const MEMORY_MARKER = '[Memory: what the characters remember from earlier in this story';
 
 const CHAPTER_LENGTHS = { short: 2000, normal: 4000, long: 8000, full: 16000 };
@@ -1093,6 +1160,60 @@ export function createMemoryService({ host, store, log = () => {}, now = () => D
             return entry;
         }
 
+        /* ---------- chat branches ---------- */
+
+        /**
+         * A chat was branched (Lumiverse CHAT_FORKED): copy the source chat's memory for the common prefix into the new chat
+         * (upstream inheritBranch). `idMap`: source message id -> new message id (the host sends it with the event). Never touches
+         * the source, never overwrites an existing destination file or setting, so a repeated event is harmless.
+         */
+        async function inheritBranch(sourceId, targetId, idMap = null) {
+            safeChatId(sourceId); safeChatId(targetId);
+            if (sourceId === targetId) throw Error('원본 방에 분기 기억을 쓸 수 없습니다.');
+            await ready();
+            return enqueue(targetId, async () => {
+                const files = [keys.ledger(targetId), keys.scenes(targetId), keys.vectors(targetId)];
+                // This also protects an existing/broken destination file.
+                for (const key of files) if ((await store.readText(userId, key)) !== null) return { skipped: true };
+                if (settings().chats?.[targetId]) return { skipped: true };
+                await checkFiles(sourceId);
+                await checkFiles(targetId);
+                const source = await chatMessages(sourceId);
+                const target = await chatMessages(targetId);
+                const ids = new Map(idMap instanceof Map ? idMap : Object.entries(idMap || {}));
+                if (!ids.size) for (let i = 0; i < target.length && i < source.length; i++) if (source[i].number === target[i].number) ids.set(source[i].id, target[i].id);
+                const result = branchMemory(loadLedger(sourceId), loadScenes(sourceId), source, target, ids);
+                const sourceSettings = settings().chats?.[sourceId];
+                const vectors = vectorCache.get(sourceId) || await store.getJson(userId, keys.vectors(sourceId), null, { replaceable: true });
+                let copiedVectors = null;
+                if (result.scenes && vectors?.v === V.INDEX_VERSION && vectors.items) {
+                    copiedVectors = structuredClone(vectors);
+                    V.prune(copiedVectors, result.scenes.scenes);
+                }
+                try {
+                    if (result.ledger) saveLedger(targetId, result.ledger);
+                    if (result.scenes) saveScenes(targetId, result.scenes);
+                    if (copiedVectors) saveVectors(targetId, copiedVectors);
+                    if (sourceSettings) saveSettings({ ...settings(), chats: { ...settings().chats, [targetId]: structuredClone(sourceSettings) } });
+                    await flush();
+                } catch (error) {
+                    for (const key of files) await store.remove(userId, key);
+                    ledgerCache.delete(targetId); sceneCache.delete(targetId); vectorCache.delete(targetId);
+                    throw error;
+                }
+                log(`branch ${sourceId} -> ${targetId}: inherited ${result.matched} message(s), ${result.scenes?.scenes.length || 0} scene(s)${result.ledgerReset ? '; old fork: ledger will be read again' : ''}`);
+                return result;
+            });
+        }
+        /** The event hook: failures are shown on the new room's job line, never thrown into the host. */
+        async function branchCreated(sourceId, targetId, idMap) {
+            try { return await inheritBranch(sourceId, targetId, idMap); } catch (error) {
+                log(`branch inheritance failed: ${error?.message || error}`);
+                if (CHAT_ID.test(String(targetId))) jobs.set(targetId, { state: 'error', error: `분기 기억을 넘기지 못했습니다: ${error?.message || error}. 기억 서재에서 정리해 주세요.` });
+                return { error: String(error?.message || error) };
+            }
+        }
+
         /* ---------- admin helpers used by the routes ---------- */
 
         function health() {
@@ -1107,7 +1228,7 @@ export function createMemoryService({ host, store, log = () => {}, now = () => D
             renderLedger, rendered, syncBeforeReply, recallBeforeReply, computeRecall, health, storyToday, storyNow, windows, recalls, replyViews,
             connectionList, checkFiles, flush, getEmbedError: () => embedSource.error, clearVectors: () => vectorCache.clear(), clearRecalls: () => recalls.clear(),
             clearRecall: chatId => { recalls.delete(chatId); }, clearConnectionsCache: () => { connectionsCache = { at: 0, list: null }; },
-            keys, persist, saveLastReply,
+            keys, persist, saveLastReply, inheritBranch, branchCreated,
         };
     }
 }

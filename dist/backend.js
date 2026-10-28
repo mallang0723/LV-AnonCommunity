@@ -4256,7 +4256,7 @@ var import_ledger = __toESM(require_ledger(), 1);
 var import_scenes = __toESM(require_scenes(), 1);
 var import_recall = __toESM(require_recall(), 1);
 var import_vectors = __toESM(require_vectors(), 1);
-var VERSION = "0.1.0-lv.1";
+var VERSION = "0.2.0-lv.1";
 var RECALL_MODES = ["model", "fast", "off"];
 var CHAT_ID = /^[A-Za-z0-9_-]{1,128}$/;
 function safeChatId(chatId) {
@@ -4289,19 +4289,82 @@ var RECALL_STYLES = {
     end: "A memory surfaces only as a brief, natural touch when the scene truly calls for it."
   },
   natural: {
-    voice: "When something from the past bears on this moment, characters bring it up on their own, without waiting to be asked, the way people who share a past do: " + "a remark, a callback to something once said, a question, a choice made differently because of what happened. Keep it in their own voice and short; never recite it. ",
+    voice: "When something from the past bears on this moment, characters bring it up on their own, without waiting to be asked, the way people who share a past do: " + "a brief remark, a question, or a choice made differently because of what happened. Let shared knowledge remain implicit when it has already been expressed; no callback is required. ",
     end: "Let what they remember show the way people show it: in what they say, notice and choose, on their own initiative when it fits."
   },
   active: {
-    voice: "Characters actively live with their shared past: on their own initiative they bring up earlier promises, things once said, unresolved feelings and how things have changed, " + "tease or press about them, and let them steer what they do \u2014 whenever it fits the moment, in their own voice, never as a summary. ",
-    end: "Their shared history should be felt in this reply: callbacks, kept or broken promises, old words brought back, in their own voice."
+    voice: "Characters readily act on their shared past and may initiate a relevant question, follow through on a promise, or respond to changed circumstances without waiting to be asked. " + "This can stay implicit in their choices and reactions; active remembering does not require spoken callbacks or another telling of an old incident. ",
+    end: "Let relevant shared history inform a fresh response or action; leave already expressed memories implicit unless there is a new reason to mention them."
   }
 };
 function memoryHeader(style) {
-  return "[Memory: what the characters remember from earlier in this story, beyond the recent messages. " + "This is background the characters already carry, not material to retell: the reader has already read all of it. " + "Let it shape what they know, feel, assume and react to. Do not summarize, explain or narrate past events or backstory from it, " + "and do not copy its numbers, dates or details into the prose just because they are listed here. " + (RECALL_STYLES[style] || RECALL_STYLES.natural).voice + "Quoted lines are verbatim from the story. " + 'A character marked as not remembering a scene does not know what happened in it; one marked as remembering it only dimly holds just what "\uB0A8\uC740 \uAE30\uC5B5" says, ' + 'even though "\uADF8\uB54C" records what they really said and did. Others may remind them. ' + 'Each character knows only what they saw, heard or were told: "\uBAA8\uB984: X" or "\uC790\uB9AC\uC5D0 \uC5C6\uC5B4 \uBAA8\uB984" means X does not know it \u2014 X must not mention it, hint at it or act on it until X learns it in the story, even while others who know it are in the same scene. "\uC9D0\uC791\uB9CC: X" means X suspects it without the details. ' + "Lines are quoted here in a short form for memory only; keep writing the story in its own usual format. " + '"\uCD5C\uADFC \uC0DD\uD65C" says when each person last ate, washed and slept: keep daily life believable, and do not repeat a meal or bath that just happened unless the story calls for it. ' + '"[\uC9C0\uB09C \uC774\uC57C\uAE30 \uD750\uB984]" starts with the oldest parts of the story (A1, A2 \u2026, each covering many chapters) and goes on with chapters (C\u2026); a line "\u2026 \uC904\uC784" stands for a stretch left out for length. ' + '"\u203B" lines under a chapter are details that must stay exact (dates, deadlines, conditions). ' + 'The weather by a scene is how that day was: a character may recall it naturally ("the night it rained") when that scene comes to mind, but do not bring weather up for its own sake.]';
+  return "[Memory: what the characters remember from earlier in this story, beyond the recent messages. " + "This is background the characters already carry, not material to retell: the reader has already read all of it. " + "Let it shape what they know, feel, assume and react to. Do not summarize, explain or narrate past events or backstory from it, " + "and do not copy its numbers, dates or details into the prose just because they are listed here. " + (RECALL_STYLES[style] || RECALL_STYLES.natural).voice + "Remembering is not a requirement to mention a memory in every reply. Treat facts and anecdotes already expressed in the recent conversation as shared context: do not retell, paraphrase or re-explain them in narration, inner thoughts or dialogue merely because they remain relevant. " + "Mention them again only to answer an explicit question or requested correction, address a new development that changes their meaning, or support a decision that directly needs that detail now; use only the necessary part. " + "Scope a request to repeat or correct something to the specific answer the user asked to hear again. Correct or restate that answer only; do not replay its already explained background, origin story or supporting anecdote in narration, inner thoughts or dialogue. " + "Unless the user explicitly asks to revisit that past event itself, respond to the present request without reconstructing the event to justify the answer. A connection to the past can remain implicit in tone, familiarity, choices and reactions. " + "Do not repeatedly use the same remembered fact as the same rationale for similar advice or care. Keep continuity implicit in a new reaction or action instead. " + "When recalling an established event, preserve its dates, elapsed time, counts and circumstances; do not reconstruct or embellish them. " + "Quoted lines are verbatim from the story. " + 'A character marked as not remembering a scene does not know what happened in it; one marked as remembering it only dimly holds just what "\uB0A8\uC740 \uAE30\uC5B5" says, ' + 'even though "\uADF8\uB54C" records what they really said and did. Others may remind them. ' + 'Each character knows only what they saw, heard or were told: "\uBAA8\uB984: X" or "\uC790\uB9AC\uC5D0 \uC5C6\uC5B4 \uBAA8\uB984" means X does not know it \u2014 X must not mention it, hint at it or act on it until X learns it in the story, even while others who know it are in the same scene. "\uC9D0\uC791\uB9CC: X" means X suspects it without the details. ' + "Lines are quoted here in a short form for memory only; keep writing the story in its own usual format. " + '"\uCD5C\uADFC \uC0DD\uD65C" says when each person last ate, washed and slept: keep daily life believable, and do not repeat a meal or bath that just happened unless the story calls for it. ' + '"[\uC9C0\uB09C \uC774\uC57C\uAE30 \uD750\uB984]" starts with the oldest parts of the story (A1, A2 \u2026, each covering many chapters) and goes on with chapters (C\u2026); a line "\u2026 \uC904\uC784" stands for a stretch left out for length. ' + '"\u203B" lines under a chapter are details that must stay exact (dates, deadlines, conditions). ' + 'The weather by a scene is how that day was: a character may recall it naturally ("the night it rained") when that scene comes to mind, but do not bring weather up for its own sake.]';
 }
 function memoryFooter(style) {
-  return "[End of memory. Write the next reply from inside the moment, not from these notes: no recaps or explanations of the past, no listing what a character remembers. " + (RECALL_STYLES[style] || RECALL_STYLES.natural).end + "]";
+  return "[End of memory. Write the next reply from inside the moment, not from these notes: no recaps or explanations of the past, no listing what a character remembers. " + (RECALL_STYLES[style] || RECALL_STYLES.natural).end + " Keep already expressed facts implicit unless the current turn needs them again; respond to what is new instead of restating the same memory in different words. A requested correction is not permission to retell its background." + "]";
+}
+function branchMemory(ledger, scenes, source, target, messageIds) {
+  const prefix = [];
+  const ids = new Map;
+  const numbers = new Map;
+  for (let i = 0;i < source.length && i < target.length; i++) {
+    const a = source[i], b = target[i];
+    if (messageIds.get(a.id) !== b.id || a.h !== b.h || a.role !== b.role || a.speaker !== b.speaker || import_ledger.default.trackerChanged(a, b))
+      break;
+    prefix.push(a);
+    ids.set(a.id, b.id);
+    numbers.set(a.number, b.number);
+  }
+  const remap = (value) => {
+    if (Array.isArray(value))
+      return value.map(remap);
+    if (!value || typeof value !== "object")
+      return value;
+    const out = {};
+    for (const [key, val] of Object.entries(value)) {
+      if (key === "number" && typeof val === "number") {
+        if (!numbers.has(val))
+          throw Error("\uAE30\uC5B5\uC758 \uC6D0\uBB38 \uCC38\uC870\uAC00 \uBD84\uAE30 \uBC94\uC704\uB97C \uBC97\uC5B4\uB0AC\uC2B5\uB2C8\uB2E4.");
+        out[key] = numbers.get(val);
+      } else if ((key === "messageId" || key === "id") && ids.has(val))
+        out[key] = ids.get(val);
+      else
+        out[key] = remap(val);
+    }
+    return out;
+  };
+  let nextLedger = ledger ? structuredClone(ledger) : null;
+  let ledgerReset = false;
+  if (nextLedger) {
+    const change = import_ledger.default.reconcile(nextLedger, prefix);
+    if (change.rebuild) {
+      nextLedger = import_ledger.default.emptyLedger();
+      ledgerReset = true;
+    }
+    delete nextLedger.needsRebuild;
+    delete nextLedger.verifiedBefore;
+    nextLedger = remap(nextLedger);
+    nextLedger.lastNumber = numbers.get(nextLedger.lastNumber) ?? null;
+    nextLedger.storyDate = import_ledger.default.storyDate(prefix.slice(0, nextLedger.processed.length)) || null;
+    nextLedger.storyTime = import_ledger.default.storyTime(prefix.slice(0, nextLedger.processed.length)) || null;
+  }
+  let nextScenes = scenes ? structuredClone(scenes) : null;
+  if (nextScenes) {
+    import_scenes.default.reconcileScenes(nextScenes, prefix);
+    const factIds = new Set(nextScenes.facts.map((f) => f.id));
+    for (const f of nextScenes.facts)
+      if (f.replacedBy && !factIds.has(f.replacedBy))
+        delete f.replacedBy;
+    for (const x of [...nextScenes.scenes, ...nextScenes.chapters || []]) {
+      if (!numbers.has(x.start) || !numbers.has(x.end))
+        throw Error("\uC7A5\uBA74\uC758 \uC6D0\uBB38 \uBC94\uC704\uB97C \uBD84\uAE30\uC5D0 \uC5F0\uACB0\uD558\uC9C0 \uBABB\uD588\uC2B5\uB2C8\uB2E4.");
+      x.start = numbers.get(x.start);
+      x.end = numbers.get(x.end);
+    }
+    nextScenes.window = null;
+    nextScenes = remap(nextScenes);
+  }
+  return { ledger: nextLedger, scenes: nextScenes, matched: prefix.length, ledgerReset };
 }
 var MEMORY_MARKER = "[Memory: what the characters remember from earlier in this story";
 var CHAPTER_LENGTHS = { short: 2000, normal: 4000, long: 8000, full: 16000 };
@@ -5393,6 +5456,69 @@ ${footer}` : "";
       entry.ms = now() - started;
       return entry;
     }
+    async function inheritBranch(sourceId, targetId, idMap = null) {
+      safeChatId(sourceId);
+      safeChatId(targetId);
+      if (sourceId === targetId)
+        throw Error("\uC6D0\uBCF8 \uBC29\uC5D0 \uBD84\uAE30 \uAE30\uC5B5\uC744 \uC4F8 \uC218 \uC5C6\uC2B5\uB2C8\uB2E4.");
+      await ready();
+      return enqueue(targetId, async () => {
+        const files = [keys.ledger(targetId), keys.scenes(targetId), keys.vectors(targetId)];
+        for (const key of files)
+          if (await store.readText(userId, key) !== null)
+            return { skipped: true };
+        if (settings().chats?.[targetId])
+          return { skipped: true };
+        await checkFiles(sourceId);
+        await checkFiles(targetId);
+        const source = await chatMessages(sourceId);
+        const target = await chatMessages(targetId);
+        const ids = new Map(idMap instanceof Map ? idMap : Object.entries(idMap || {}));
+        if (!ids.size) {
+          for (let i = 0;i < target.length && i < source.length; i++)
+            if (source[i].number === target[i].number)
+              ids.set(source[i].id, target[i].id);
+        }
+        const result = branchMemory(loadLedger(sourceId), loadScenes(sourceId), source, target, ids);
+        const sourceSettings = settings().chats?.[sourceId];
+        const vectors = vectorCache.get(sourceId) || await store.getJson(userId, keys.vectors(sourceId), null, { replaceable: true });
+        let copiedVectors = null;
+        if (result.scenes && vectors?.v === import_vectors.default.INDEX_VERSION && vectors.items) {
+          copiedVectors = structuredClone(vectors);
+          import_vectors.default.prune(copiedVectors, result.scenes.scenes);
+        }
+        try {
+          if (result.ledger)
+            saveLedger(targetId, result.ledger);
+          if (result.scenes)
+            saveScenes(targetId, result.scenes);
+          if (copiedVectors)
+            saveVectors(targetId, copiedVectors);
+          if (sourceSettings)
+            saveSettings({ ...settings(), chats: { ...settings().chats, [targetId]: structuredClone(sourceSettings) } });
+          await flush();
+        } catch (error) {
+          for (const key of files)
+            await store.remove(userId, key);
+          ledgerCache.delete(targetId);
+          sceneCache.delete(targetId);
+          vectorCache.delete(targetId);
+          throw error;
+        }
+        log(`branch ${sourceId} -> ${targetId}: inherited ${result.matched} message(s), ${result.scenes?.scenes.length || 0} scene(s)${result.ledgerReset ? "; old fork: ledger will be read again" : ""}`);
+        return result;
+      });
+    }
+    async function branchCreated(sourceId, targetId, idMap) {
+      try {
+        return await inheritBranch(sourceId, targetId, idMap);
+      } catch (error) {
+        log(`branch inheritance failed: ${error?.message || error}`);
+        if (CHAT_ID.test(String(targetId)))
+          jobs.set(targetId, { state: "error", error: `\uBD84\uAE30 \uAE30\uC5B5\uC744 \uB118\uAE30\uC9C0 \uBABB\uD588\uC2B5\uB2C8\uB2E4: ${error?.message || error}. \uAE30\uC5B5 \uC11C\uC7AC\uC5D0\uC11C \uC815\uB9AC\uD574 \uC8FC\uC138\uC694.` });
+        return { error: String(error?.message || error) };
+      }
+    }
     function health() {
       const broken = store.brokenList(userId).filter((b) => !b.replaceable).map((b) => ({ file: b.key.split("/").pop(), backup: b.backup, reason: b.reason, error: b.error, at: b.at }));
       return { marinara: null, tested: null, patches: {}, failed: [], broken, host: "lumiverse", lastSaveError };
@@ -5457,7 +5583,9 @@ ${footer}` : "";
       },
       keys,
       persist,
-      saveLastReply
+      saveLastReply,
+      inheritBranch,
+      branchCreated
     };
   }
 }
@@ -6238,7 +6366,7 @@ function start(api, options = {}) {
   });
   disposers.push(router.attach(api));
   const injector = createInjector({ service, anon, log });
-  let offInterceptor = null, offEnded = null, macroOn = false, offPerm = null, offCommands = null;
+  let offInterceptor = null, offEnded = null, offForked = null, macroOn = false, offPerm = null, offCommands = null;
   function wire() {
     if (!offInterceptor && (!api.permissions?.has || api.permissions.has("interceptor"))) {
       try {
@@ -6293,6 +6421,23 @@ function start(api, options = {}) {
       });
     }
   }
+  try {
+    offForked = api.on("CHAT_FORKED", async (payload, userId) => {
+      try {
+        if (!payload || typeof payload.sourceChatId !== "string" || typeof payload.forkedChatId !== "string" || !userId)
+          return;
+        const um = service.forUser(userId);
+        await um.ready();
+        if (um.settings().moduleMemory === false)
+          return;
+        await um.branchCreated(payload.sourceChatId, payload.forkedChatId, payload.messageIdMap || {});
+      } catch (e) {
+        log(`CHAT_FORKED: ${e?.message || e}`);
+      }
+    });
+  } catch (e) {
+    log(`CHAT_FORKED: ${e?.message || e}`);
+  }
   wire();
   try {
     offPerm = api.permissions?.onChanged?.((detail) => {
@@ -6317,7 +6462,7 @@ function start(api, options = {}) {
   return async () => {
     for (const t of timers)
       clearTimeout(t);
-    for (const d of [offInterceptor, offEnded, offPerm, offCommands, ...disposers]) {
+    for (const d of [offInterceptor, offEnded, offForked, offPerm, offCommands, ...disposers]) {
       try {
         d?.();
       } catch {}

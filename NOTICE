@@ -16,16 +16,16 @@
 
 2) 기억 서재 (marinara-memory-module)
    Repository : https://github.com/tlsiddl/marinara-memory-module
-   Commit     : 3b12f818c1bef52444141505482a94d230fbd3be  (runtime 0.10.4 / manifest 0.10.3)
+   Commit     : 09d0699880bb6b3c1f48a42eb604fcee299d8b93  (runtime 0.10.9)
    License    : MIT, Copyright (c) 2026 tlsiddl  (LICENSE-memory-module.MIT)
    Used files (byte-identical copies; `npm run verify:original` checks the SHA-256 pins):
      memory-module/lib/ledger.cjs   sha256 ec3f0dff6eda390de666da7e2a1ec3a82dc373094bb857312d3981d31f4ec543
      memory-module/lib/scenes.cjs   sha256 a7a35031103308e79db2b5a78cf479eae1ff0e8f5049bcb65dbc5d2a5b24be94
      memory-module/lib/recall.cjs   sha256 0a9403102871b888afe98b56aae16a7e4d73ac0de81658095c8c6ea525544fa2
      memory-module/lib/vectors.cjs  sha256 87e898a02bfe08d7cc79bab9279f0544ccb3a2de282313f66d80ddc8afd7b919
-     memory-module/lib/speakers.cjs sha256 b0bd314b8d1ff2bf787638320552bdfa3dc18954be30c65d8077af9090e1d3c4
+     memory-module/lib/speakers.cjs sha256 8e590e9edf37f3b074cfe0f3613aa1cb3664b701976aecc84594fd017bb0cfc6
    Screen files, kept unmodified as *.orig.* (the shipped UI is produced from them by the patches in scripts/build.mjs):
-     extension/runtime.js  sha256 064e96269345c4bb4a91a3d9c7305883bb39b9df320e29ec2c8235fe98806c51
+     extension/runtime.js  sha256 9db79531b4005ddfc286a8bb56dc6a60524581e63452dd7932a9094425cc795a
      extension/ui.css      sha256 6fe45563b99e54a140e801ae578bb9432ee059e352cd0d6d95db539f30d62124
      extension/theme.css   sha256 d430d75dbab22b7e28ea9acfdd233cfaccbd41500cad200a2068c66431f676e3
    Tests under tests/upstream/ are copies of the originals' test-{ledger,scenes,recall,vectors,details,dialogue-provenance}.cjs

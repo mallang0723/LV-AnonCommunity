@@ -6,7 +6,7 @@
 import { createHash } from 'node:crypto';
 import { replaceAnchor } from '../../patch-util.mjs';
 
-export const RUNTIME_SHA256 = '064e96269345c4bb4a91a3d9c7305883bb39b9df320e29ec2c8235fe98806c51';
+export const RUNTIME_SHA256 = '9db79531b4005ddfc286a8bb56dc6a60524581e63452dd7932a9094425cc795a';
 
 export function patchMemory({ runtime, uiCss, themeCss, version }) {
     const sha = createHash('sha256').update(runtime).digest('hex');
@@ -26,7 +26,7 @@ export function patchMemory({ runtime, uiCss, themeCss, version }) {
     s = replaceAnchor(s, "    makeDraggable(root.querySelector('#launch'));\n    root.querySelector('#launch').onclick = () => {", '    LV.toggle = () => {', { name: 'launcher handler' });
     s = replaceAnchor(s, '<style>${UI_CSS}${EXTRA_CSS}${THEME_CSS}</style>', '<style>${UI_CSS}${EXTRA_CSS}${THEME_CSS}${LV.css}</style>', { name: 'css order' });
     // speaker tags: a Marinara-only group-bubble feature, not on Lumiverse
-    s = replaceAnchor(s, `        <label class="setting-switch"><span>말풍선 태그 되살리기<small>화자 색상이 켜진 '합쳐서' 그룹 채팅에서, 빠진 &lt;speaker&gt; 태그를 다시 붙입니다.</small></span><input type="checkbox" id="setTags" \${info.speakerTags ? 'checked' : ''}></label>\n`, '', { name: 'speaker tags switch' });
+    s = replaceAnchor(s, `        <label class="setting-switch"><span>말풍선 태그 되살리기<small>화자 색상이 켜진 '합쳐서' 그룹 RP에서 모델이 원래의 숨은 화자 태그를 출력하도록 지침을 보강합니다. 보이는 이름표 없이 따옴표만 쓰는 대사에도 적용됩니다.</small></span><input type="checkbox" id="setTags" \${info.speakerTags ? 'checked' : ''}></label>\n`, '', { name: 'speaker tags switch' });
     // choosing a connection / recall option saves at once (it used to wait for the 저장 button); no connection yet shows a prompt
     s = replaceAnchor(s, '<select id="setConnection">${connections.map(', '<select id="setConnection"><option value="" ${current ? \'\' : \'selected\'} disabled>— 연결을 고르세요 —</option>${connections.map(', { name: 'connection placeholder' });
     s = replaceAnchor(s, "      if (e.target.id === 'setTags') {\n        const on = e.target.checked;\n        void act(() => api('POST', `/chats/${encodeURIComponent(room)}/speaker-tags`, { on }), on ? '말풍선 태그 되살리기를 켰습니다.' : '말풍선 태그 되살리기를 껐습니다.');\n      }\n", `      const instant = { setConnection: ['/settings', 'connection', '기억 정리에 쓸 연결을 저장했습니다.'], setRecall: ['/settings/recall', 'mode', '회상 방식을 저장했습니다.'], setRecallAmount: ['/settings/recall-amount', 'amount', '회상 양을 저장했습니다.'], setChapterLength: ['/settings/chapter-length', 'length', '지난 이야기 흐름 길이를 저장했습니다.'], setRecallStyle: ['/settings/recall-style', 'style', '기억을 드러내는 정도를 저장했습니다.'] }[e.target.id];

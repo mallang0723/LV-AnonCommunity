@@ -53,7 +53,7 @@ export function start(api, options = {}) {
     disposers.push(router.attach(api));
 
     const injector = createInjector({ service, anon, log });
-    let offInterceptor = null, offEnded = null, macroOn = false, offPerm = null, offCommands = null;
+    let offInterceptor = null, offEnded = null, offForked = null, macroOn = false, offPerm = null, offCommands = null;
 
     function wire() {
         // the interceptor needs the `interceptor` permission; it can be granted after the extension started
@@ -89,6 +89,18 @@ export function start(api, options = {}) {
             });
         }
     }
+    // CHAT_FORKED needs no permission: a new branch inherits the source chat's memory (before the user's first message there)
+    try {
+        offForked = api.on('CHAT_FORKED', async (payload, userId) => {
+            try {
+                if (!payload || typeof payload.sourceChatId !== 'string' || typeof payload.forkedChatId !== 'string' || !userId) return;
+                const um = service.forUser(userId);
+                await um.ready();
+                if (um.settings().moduleMemory === false) return;
+                await um.branchCreated(payload.sourceChatId, payload.forkedChatId, payload.messageIdMap || {});
+            } catch (e) { log(`CHAT_FORKED: ${e?.message || e}`); }
+        });
+    } catch (e) { log(`CHAT_FORKED: ${e?.message || e}`); }
     wire();
     try { offPerm = api.permissions?.onChanged?.(detail => { if (detail?.permission === 'embeddings') for (const um of service.users?.values?.() || []) um.embeddingSource?.(true); wire(); }); } catch { /* optional */ }
 
@@ -103,7 +115,7 @@ export function start(api, options = {}) {
 
     return async () => {
         for (const t of timers) clearTimeout(t);
-        for (const d of [offInterceptor, offEnded, offPerm, offCommands, ...disposers]) { try { d?.(); } catch { /* ignore */ } }
+        for (const d of [offInterceptor, offEnded, offForked, offPerm, offCommands, ...disposers]) { try { d?.(); } catch { /* ignore */ } }
         try { api.unregisterMacro?.(MACRO_NAME); } catch { /* ignore */ }
         try { await store.flush(); } catch { /* ignore */ }
     };
