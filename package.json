@@ -1,10 +1,10 @@
 {
-  "name": "anon-memory-lv",
-  "version": "0.2.0-lv.1",
+  "name": "anon-community-lv",
+  "version": "1.0.0-lv.1",
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test tests/*.test.js tests/upstream/*.cjs",
+    "test": "node --test tests/*.test.js",
     "build": "node scripts/build.mjs",
     "verify:original": "node scripts/verify-original.mjs",
     "qa:browser": "node scripts/browser-qa.mjs",

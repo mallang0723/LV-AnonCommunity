@@ -1,4 +1,4 @@
-// The Marinara REST surface the anon community screen (and the memory screen's connection list) calls, answered from the host
+// The Marinara REST surface the anon community screen calls, answered from the host
 // adapter. Paths are the originals' ('connections', 'chats/:id/messages?limit=8', 'generate/raw', ...).
 export function registerHostRoutes(router, host, { log = () => {} } = {}) {
     router.add('GET', 'connections', ({ userId }) => host.connections(userId));

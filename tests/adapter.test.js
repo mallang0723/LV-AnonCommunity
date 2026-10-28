@@ -89,15 +89,15 @@ test('entry create / update: Marinara fields map to Lumiverse fields, our marker
     assert.deepEqual(raw.key, ['설표의 약속']);
     assert.equal(raw.disabled, false);
     assert.equal(raw.prevent_recursion, true);
-    assert.equal(raw.extensions.anon_memory_lv.tag, 'anonymous-community:chat-a:p1');
+    assert.equal(raw.extensions.anon_community_lv.tag, 'anonymous-community:chat-a:p1');
     assert.equal(raw.role, undefined);
     raw.extensions.other_ext = { keep: 1 };
     const updated = await a.updateEntry(U, 'wb-town', created.id, { name: '[게시판] 수정', content: '새 요약', keys: ['a', 'b'], description: '바뀐 설명' });
     assert.equal(updated.name, '[게시판] 수정');
     const after = f.entries.get('wb-town').find(e => e.id === created.id);
     assert.deepEqual(after.extensions.other_ext, { keep: 1 }, 'other extensions keys survive');
-    assert.equal(after.extensions.anon_memory_lv.description, '바뀐 설명');
-    assert.equal(after.extensions.anon_memory_lv.tag, 'anonymous-community:chat-a:p1');
+    assert.equal(after.extensions.anon_community_lv.description, '바뀐 설명');
+    assert.equal(after.extensions.anon_community_lv.tag, 'anonymous-community:chat-a:p1');
     for (const c of f.calls.filter(c => c.name.startsWith('entries.'))) assert.ok(c.args.length >= 2);
 });
 
@@ -127,17 +127,11 @@ test('ltm: chunks map to the Marinara search shape', async () => {
     assert.equal(r.chunks[0].chunk.status, 'active');
 });
 
-test('embeddings: input_type and connection id are passed; denied permission is code permission', async () => {
-    const { f, a } = mk();
-    const r = await a.embed(U, { texts: ['가', '나'], connectionId: 'emb-a', inputType: 'query' });
-    assert.equal(r.embeddings.length, 2);
-    const d = mk({ denied: ['embeddings'] });
-    await assert.rejects(() => d.a.embed(U, { texts: ['가'] }), e => e.code === 'permission');
-});
-
-test('manifest requests only permissions older Lumiverse builds know (no embeddings)', async () => {
+test('manifest requests only permissions older Lumiverse builds know (no embeddings: this build has no memory library)', async () => {
     const { readFileSync } = await import('node:fs');
     const m = JSON.parse(readFileSync(new URL('../spindle.json', import.meta.url), 'utf8'));
     assert.deepEqual([...m.permissions].sort(), ['characters', 'chat_mutation', 'chats', 'generation', 'interceptor', 'personas', 'ui_panels', 'world_books']);
     assert.ok(!m.permissions.includes('embeddings'));
+    assert.equal(m.identifier, 'anon_community_lv');
+    assert.equal(m.version, '1.0.0-lv.1');
 });

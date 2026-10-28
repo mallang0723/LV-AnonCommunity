@@ -1,6 +1,6 @@
-// Reliable way out of the two full-screen overlays on a phone (the originals' own close button sits in a top bar that can be
-// clipped by a status bar / notch / browser chrome, and neither original handles the Android back button):
-//  - a floating close button in its own host (top-right, safe-area aware, >= 44px, light/dark readable), above both overlays,
+// Reliable way out of the full-screen overlay on a phone (the original's own close button sits in a top bar that can be
+// clipped by a status bar / notch / browser chrome, and the original does not handle the Android back button):
+//  - a floating close button in its own host (top-right, safe-area aware, >= 44px, light/dark readable), above the overlay,
 //  - a history entry per open overlay, so the back button / back gesture closes the top overlay instead of leaving the page,
 //  - Escape for overlays whose original has no Escape handling of its own (`escape: true`).
 // The overlays tell us when they open/close (LV.onOpen, patched in); closing never touches their state, it calls their own close().
@@ -19,12 +19,12 @@ const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-
 export function createOverlayGuard({ doc = globalThis.document, win = globalThis.window } = {}) {
     const stack = [];            // open overlays, last = top
     let host = null, btn = null, ignoreAt = 0, seq = 0;
-    const mark = '__amOverlay';
+    const mark = '__acOverlay';
 
     const ensureButton = () => {
         if (host) return;
         host = doc.createElement('div');
-        host.id = 'am-overlay-guard';
+        host.id = 'ac-overlay-guard';
         const root = host.attachShadow({ mode: 'open' });
         const st = doc.createElement('style'); st.textContent = GUARD_CSS;
         btn = doc.createElement('button');
@@ -37,7 +37,7 @@ export function createOverlayGuard({ doc = globalThis.document, win = globalThis
         ensureButton();
         const top = stack[stack.length - 1];
         btn.setAttribute('aria-label', top.label); btn.title = top.label;
-        // last in the document wins the tie against the memory screen's own z-index 2147483647
+        // last in the document wins the tie against the screen's own z-index 2147483647
         (doc.documentElement).append(host);
     };
     function closeTop() { const top = stack[stack.length - 1]; if (top) { try { top.close(); } catch { /* ignore */ } } }

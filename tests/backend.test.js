@@ -2,79 +2,46 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { fake, promptFor } from './fake.js';
-import { start, MACRO_NAME, COMMANDS } from '../src/backend.js';
-import { story, waitUntil } from './env.js';
+import { start, COMMANDS, PERMISSIONS } from '../src/backend.js';
+import { story } from './env.js';
 
 const boot = (opts = {}, fakeOpts) => {
     const f = fake(fakeOpts);
     const logs = [];
-    const stop = start({ ...f.api, log: { info: m => logs.push(m) } }, { afterReplyMs: 5, store: { debounceMs: 0 }, tunables: { SCENE_MIN_PENDING: 1 }, ...opts });
+    const stop = start({ ...f.api, log: { info: m => logs.push(m) } }, { store: { debounceMs: 0 }, ...opts });
     return { f, stop, logs, rpc: (m, p, b) => f.rpc(m, p, b) };
 };
 
-test('start registers one interceptor, the macro, the commands and the frontend channel', async () => {
+test('start registers one interceptor, the one command and the frontend channel; no macro', async () => {
     const { f } = boot();
     assert.equal(f.interceptors.length, 1);
-    assert.ok(f.macros.has(MACRO_NAME));
-    assert.equal(f.macros.get(MACRO_NAME).name, 'memory_ledger');
-    assert.ok(/^[a-zA-Z0-9_-]+$/.test(MACRO_NAME), 'macro lexer only knows [a-zA-Z0-9_-] (src/macros/MacroLexer.ts:136)');
-    assert.deepEqual(f.commands.list.map(c => c.id), ['open-community', 'open-memory', 'memory-continue', 'memory-toggle']);
-    assert.ok(f.commands.list.length <= 20);
+    assert.equal(f.macros.size, 0, 'no memory_ledger macro in the community-only build');
+    assert.deepEqual(f.commands.list.map(c => c.id), ['open-community']);
     for (const c of COMMANDS) { assert.ok(c.label.length <= 80 && c.description.length <= 200 && (c.keywords || []).length <= 10); }
     assert.ok(f.frontendHandler);
 });
 
-test('the macro answers from the cache only (empty for an unknown chat, text after a job)', async () => {
-    const { f, rpc } = boot();
-    story(f, 'chat-a', 15);
-    await f.rpc('POST', 'ext/settings', { window: 4 });
-    const macro = f.macros.get(MACRO_NAME).handler;
-    assert.equal(macro({ chatId: 'chat-a' }), '');
-    await rpc('POST', 'memory-module/settings', { connection: 'conn-a' });
-    await rpc('POST', 'memory-module/chats/chat-a/start', {});
-    await waitUntil(async () => (await rpc('GET', 'memory-module/chats/chat-a')).data.sceneJob.state === 'done');
-    await waitUntil(() => macro({ chatId: 'chat-a' }) !== '');
-    assert.ok(macro({ chatId: 'chat-a' }).startsWith('[Memory:'));
-    assert.ok(macro({ env: { chat: { id: 'chat-a' } } }).startsWith('[Memory:'), 'ctx.env.chat.id form');
-    assert.ok(!macro({ chatId: 'chat-a' }).includes('{{'));
-    assert.equal(macro({ chatId: 'other' }), '');
-});
-
-test('GENERATION_ENDED without error updates the ledger of an enabled chat; with error, impersonate and disabled chats it does not', async () => {
+test('GENERATION_ENDED (normal) spends the board material; errors keep it; only GENERATION_ENDED and CHAT hooks of this build are wired', async () => {
     const { f, rpc } = boot();
     story(f, 'chat-a', 9);
-    await rpc('POST', 'memory-module/settings', { connection: 'conn-a' });
-    await rpc('POST', 'memory-module/chats/chat-a/enable');
-    const calls = () => f.state.modelCalls.length;
+    await rpc('POST', 'anon/rp-material', { chatId: 'chat-a', pinned: '[게시판 소재] 고른 글' , auto: '[게시판 소재] 자동', ids: ['p1'] });
+    const out = await f.intercept(promptFor0(f), { generationType: 'normal' });
+    assert.ok(out.messages.some(m => String(m.content).startsWith('[게시판 소재')));
     f.emit('GENERATION_ENDED', { generationId: 'g', chatId: 'chat-a', error: 'boom' }, 'u1');
-    f.emit('GENERATION_ENDED', { generationId: 'g', chatId: 'chat-a', generationType: 'impersonate' }, 'u1');
-    f.emit('GENERATION_ENDED', { generationId: 'g', chatId: 'chat-b' }, 'u1');
-    await new Promise(r => setTimeout(r, 60));
-    assert.equal(calls(), 0);
+    assert.equal((await rpc('GET', 'anon/rp-material/chat-a')).data.ids.length, 1, 'kept after a failed reply');
+    await f.intercept(promptFor0(f), { generationType: 'normal' });
     f.emit('GENERATION_ENDED', { generationId: 'g', chatId: 'chat-a', generationType: 'normal' }, 'u1');
-    await waitUntil(() => calls() > 0);
-    await waitUntil(() => f.files.has('u1:memory/chats/chat-a.json'));
+    const after = (await rpc('GET', 'anon/rp-material/chat-a')).data;
+    assert.deepEqual(after.ids, []);
+    assert.equal(after.pending, true, 'the pinned part stays');
+    assert.deepEqual([...f.handlers.keys()].sort(), ['GENERATION_ENDED']);
     // an event without a user id (cannot be routed) is ignored
-    const before = calls();
     f.emit('GENERATION_ENDED', { generationId: 'g', chatId: 'chat-a' }, undefined);
-    await new Promise(r => setTimeout(r, 40));
-    assert.equal(calls(), before);
-});
-
-test('the memory module switched off in settings: GENERATION_ENDED does nothing', async () => {
-    const { f, rpc } = boot();
-    story(f, 'chat-a', 9);
-    await rpc('POST', 'memory-module/settings', { connection: 'conn-a' });
-    await rpc('POST', 'memory-module/chats/chat-a/enable');
-    await f.rpc('POST', 'ext/settings', { moduleMemory: false });
-    f.emit('GENERATION_ENDED', { generationId: 'g', chatId: 'chat-a' }, 'u1');
-    await new Promise(r => setTimeout(r, 50));
-    assert.equal(f.state.modelCalls.length, 0);
 });
 
 test('permission granted later: the interceptor and the generation event are wired then', async () => {
     const f = fake({ denied: ['interceptor', 'generation'] });
-    start({ ...f.api, log: { info() {} } }, { afterReplyMs: 5, store: { debounceMs: 0 } });
+    start({ ...f.api, log: { info() {} } }, { store: { debounceMs: 0 } });
     assert.equal(f.interceptors.length, 0);
     f.state.denied.splice(0, 2);
     f.api._onPerm({ permission: 'interceptor', granted: true, allGranted: [] });
@@ -88,31 +55,46 @@ test('permission granted later: the interceptor and the generation event are wir
 
 test('Ctrl+K: the backend only forwards the command (+chat id) to the frontends', async () => {
     const { f } = boot();
-    await f.invokeCommand('open-memory', { chatId: 'chat-a' });
+    await f.invokeCommand('open-community', { chatId: 'chat-a' });
     const msg = f.sent.at(-1);
-    assert.deepEqual(msg.msg, { event: 'command', id: 'open-memory', chatId: 'chat-a' });
+    assert.deepEqual(msg.msg, { event: 'command', id: 'open-community', chatId: 'chat-a' });
     assert.equal(msg.user, undefined);
 });
 
-test('ext/settings: module switches and the interceptor budget are saved per user', async () => {
+test('ext/info lists exactly the manifest permissions; ext/settings: the board switch is saved per user', async () => {
     const { f } = boot();
-    const r = await f.rpc('POST', 'ext/settings', { interceptorBudgetMs: 8000, moduleAnon: false, junk: 1 });
-    assert.deepEqual(r.data.settings, { moduleAnon: false, interceptorBudgetMs: 8000 });
-    const g = (await f.rpc('GET', 'ext/settings')).data;
-    assert.deepEqual([g.moduleMemory, g.moduleAnon, g.autoInject, g.interceptorBudgetMs], [true, false, true, 8000]);
-    const other = (await f.rpc('GET', 'ext/settings', undefined, 'u2')).data;
-    assert.equal(other.moduleAnon, true, 'per user');
+    const info = (await f.rpc('GET', 'ext/info')).data;
+    assert.deepEqual(Object.keys(info.permissions).sort(), [...PERMISSIONS].sort());
+    const manifest = JSON.parse(readFileSync(new URL('../spindle.json', import.meta.url), 'utf8'));
+    assert.deepEqual([...manifest.permissions].sort(), [...PERMISSIONS].sort());
+    const r = await f.rpc('POST', 'ext/settings', { moduleAnon: false, junk: 1, moduleMemory: false });
+    assert.deepEqual(r.data.settings, { moduleAnon: false });
+    assert.deepEqual((await f.rpc('GET', 'ext/settings')).data, { moduleAnon: false });
+    assert.deepEqual((await f.rpc('GET', 'ext/settings', undefined, 'u2')).data, { moduleAnon: true }, 'per user');
+});
+
+test('the switch really keeps the material out of the prompt', async () => {
+    const { f, rpc } = boot();
+    story(f, 'chat-a', 9);
+    await rpc('POST', 'anon/rp-material', { chatId: 'chat-a', pinned: '[게시판 소재] 고른 글' });
+    await rpc('POST', 'ext/settings', { moduleAnon: false });
+    const out = await f.intercept(promptFor0(f), { generationType: 'normal' });
+    assert.ok(!out.messages.some(m => String(m.content).startsWith('[게시판 소재')));
 });
 
 test('the disposer removes everything and flushes writes', async () => {
     const { f, stop } = boot({ store: { debounceMs: 60000 } });
-    await f.rpc('POST', 'ext/settings', { window: 6 });
+    await f.rpc('POST', 'anon/storage', { patch: { anonymousCommunityV2: { schemaVersion: 2, boards: {}, settings: {} } } });
     await stop();
     assert.equal(f.interceptors.length, 0);
-    assert.equal(f.macros.size, 0);
     assert.equal(f.frontendHandler, null);
-    assert.ok(f.files.has('u1:memory/settings.json'));
+    assert.ok(f.files.has('u1:anon/state.json'));
 });
+
+function promptFor0(f) {
+    const turns = f.messages.get('chat-a').map(m => ({ role: m.is_user ? 'user' : 'assistant', content: m.content, id: m.id }));
+    return promptFor(turns);
+}
 
 test('dist/backend.js passes the host\'s static scan for forbidden worker capabilities', () => {
     if (!existsSync(new URL('../dist/backend.js', import.meta.url))) return;

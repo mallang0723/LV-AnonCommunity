@@ -15,6 +15,7 @@ const here = new URL('./upstream-anon/', import.meta.url).pathname;
 // tests that exercise the original's window.fetch hook for generation requests: replaced by the backend hand-over (rp-material tests)
 const REPLACED = new Map([
     ['community-v42.cjs', 'asserts the generationGuide added to a window.fetch(/api/generate) body: replaced by tests/rp-material.test.js (+ tests/injector.test.js)'],
+    ['community-v52.cjs', 'tests the 기억 서재 (memory library) reference of the original, which this community-only build removes (the library is its own extension now); tests/dist-frontend.test.js checks that no trace is left in the bundle'],
     ['community-v48.cjs', 'its POV-isolation checks run, then it reads the same window.fetch(/api/generate) body: POV isolation is covered by tests/rp-material.test.js'],
 ]);
 for (const file of readdirSync(here).filter(f => /^community-v\d+\.cjs$/.test(f)).sort((a, b) => parseInt(a.slice(11)) - parseInt(b.slice(11)))) {

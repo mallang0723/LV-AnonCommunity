@@ -35,8 +35,8 @@ test('apiFetch: ok replies, errors with status, permission -> 403, never throws 
     const nf = await marinara.apiFetch('nope/at/all');
     assert.equal(nf.status, 404);
     assert.match((await nf.json()).error, /길을 찾지 못했습니다/);
-    const post = await marinara.apiFetch('memory-module/chats/chat-a/enable', { method: 'POST', body: '{}' });
-    assert.deepEqual(await post.json(), { enabled: true });
+    const post = await marinara.apiFetch('generate/raw/abort', { method: 'POST', body: '{"runId":"none"}' });
+    assert.deepEqual(await post.json(), { aborted: false });
 });
 
 test('apiFetch for a denied permission is a 403 with code permission; the fallback fetch is closed', async () => {
@@ -87,9 +87,9 @@ test('events (no requestId) go to listeners, replies only to their request', asy
     const link = createLink(ctx);
     const got = [];
     link.onEvent(m => got.push(m));
-    push({ event: 'command', id: 'open-memory' });
+    push({ event: 'command', id: 'open-community' });
     push({ requestId: 'unknown', ok: true });
-    assert.deepEqual(got, [{ event: 'command', id: 'open-memory' }]);
+    assert.deepEqual(got, [{ event: 'command', id: 'open-community' }]);
 });
 
 test('responseLike clone/json/text', async () => {

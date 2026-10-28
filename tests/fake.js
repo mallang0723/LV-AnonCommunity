@@ -4,8 +4,7 @@
 //  - gated calls fail with "PERMISSION_DENIED: <perm>" (chat.getMessages needs chat_mutation, connections.list needs generation ...),
 //  - lists are paged (max 200), chat.getMessages returns every message (hidden ones too),
 //  - userStorage.read of a missing file throws, getJson swallows every error (the real one does), write creates directories,
-//  - the model (generate.quiet) is scripted: tests/fake-model.js by default, or f.model = async ({messages, parameters, signal}) => text.
-import { replyFor } from './fake-model.js';
+//  - the model (generate.quiet) is scripted: a fixed line by default, or f.model = async ({messages, parameters, signal}) => text.
 
 export function fake(opts = {}) {
     const files = new Map();                  // `${user}:${path}` -> string
@@ -15,7 +14,7 @@ export function fake(opts = {}) {
     let frontendHandler = null, seq = 0;
     const nextId = p => `${p}-${++seq}`;
     const clone = v => JSON.parse(JSON.stringify(v ?? null));
-    const state = { denied: [...(opts.denied || [])], modelCalls: [], modelCounts: {}, modelDelayMs: 0, modelHang: false, modelFail: null, userRequired: true, quietParamsSeen: [], embedFail: null };
+    const state = { denied: [...(opts.denied || [])], modelCalls: [], modelCounts: {}, modelDelayMs: 0, modelHang: false, modelFail: null, userRequired: true, quietParamsSeen: [] };
     const need = (perm, user) => {
         if (perm && state.denied.includes(perm)) throw new Error(`PERMISSION_DENIED: ${perm} — ${perm} permission not granted`);
         if (user !== undefined && state.userRequired && !user) throw new Error('userId is required for operator-scoped extensions');
@@ -117,17 +116,8 @@ export function fake(opts = {}) {
                 if (state.modelFail) throw new Error(typeof state.modelFail === 'function' ? state.modelFail(input) : state.modelFail);
                 if (state.modelHang) return new Promise((_, reject) => { const err = Object.assign(new Error('Aborted'), { name: 'AbortError' }); if (input.signal?.aborted) reject(err); input.signal?.addEventListener('abort', () => reject(err), { once: true }); });
                 if (state.modelDelayMs) await new Promise((res, rej) => { const t = setTimeout(res, state.modelDelayMs); input.signal?.addEventListener('abort', () => { clearTimeout(t); rej(Object.assign(new Error('Aborted'), { name: 'AbortError' })); }, { once: true }); });
-                const content = f.model ? await f.model({ messages: input.messages, parameters: input.parameters, signal: input.signal }) : replyFor(input.messages, state.modelCounts);
+                const content = f.model ? await f.model({ messages: input.messages, parameters: input.parameters, signal: input.signal }) : '하루가 웃었다. "약속할게, 내일 같이 달빛호수 가자."';
                 return { content, finish_reason: 'stop' };
-            },
-        },
-        embeddings: {
-            listConnections: async o => { need('embeddings', o?.userId); return [{ id: 'emb-a', name: '임베딩 A', provider: 'fake', model: 'fake-embed', dimensions: 64, enabled: true, is_primary: true, has_api_key: true }]; },
-            embed: async (input, o) => {
-                need('embeddings', input?.userId); state.embedCalls = (state.embedCalls || 0) + 1;
-                if (state.embedFail) throw new Error(state.embedFail);
-                const vec = text => { const v = new Array(64).fill(0); const t = String(text).replace(/\s+/g, ''); for (let i = 0; i + 2 <= t.length; i++) { let h = 0; for (const ch of t.slice(i, i + 2)) h = (h * 31 + ch.codePointAt(0)) >>> 0; v[h % 64] += 1; } return v; };
-                return { embeddings: input.texts.map(vec), connection_id: input.connection_id || 'emb-a', model: 'fake-embed', dimensions: 64 };
             },
         },
         onFrontendMessage(fn) { frontendHandler = fn; f.frontendHandler = fn; return () => { frontendHandler = null; f.frontendHandler = null; }; },

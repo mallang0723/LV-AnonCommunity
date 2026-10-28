@@ -7,7 +7,7 @@
 //  - userStorage.getJson(path, {fallback}) swallows EVERY error (missing file AND broken JSON) and returns the fallback
 //    (worker-runtime.ts:2148-2160) -> it cannot tell "no file" from "corrupt file", so this wrapper uses exists()+read()+JSON.parse;
 //  - setJson indents with 2 spaces by default (worker-runtime.ts:2162-2174) -> this wrapper writes compact JSON with write();
-//  - nested paths ("memory/chats/<id>.json") are created on write (worker-host-storage-api.ts:272-279), path traversal is refused (:128-135);
+//  - nested paths ("anon/state.json") are created on write (worker-host-storage-api.ts:272-279), path traversal is refused (:128-135);
 //  - the write is a plain writeFileSync, not temp+rename (:272-279): a crash in the middle can truncate a file, hence the
 //    "broken -> copy aside, never overwrite" protection below.
 

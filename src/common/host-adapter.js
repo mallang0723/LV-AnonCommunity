@@ -1,4 +1,4 @@
-// Host adapter: answers the Marinara-shaped requests the two original screens (and the memory service) make with Lumiverse's
+// Host adapter: answers the Marinara-shaped requests the anon community screen makes with Lumiverse's
 // Spindle API. Every call takes the userId (operator-scoped install) and passes it on; a missing userId is refused here before
 // the host does it. Permission failures become errors with code 'permission' and a Korean hint (wrapHostError).
 //
@@ -132,9 +132,12 @@ export function createHostAdapter(api, { log = () => {} } = {}) {
         if (!b) throw Object.assign(new Error('로어북을 찾지 못했습니다.'), { status: 404 });
         return shapeBook(b);
     }
-    const NS = 'anon_memory_lv';
+    const NS = 'anon_community_lv';
+    /** entries archived by the earlier combined build (identifier anon_memory_lv) stay recognised; new writes go to NS only */
+    const LEGACY_NS = 'anon_memory_lv';
+    const ownExt = e => (e.extensions && typeof e.extensions === 'object' ? e.extensions[NS] || e.extensions[LEGACY_NS] || {} : {});
     const shapeEntry = (e, bookId, bookName) => {
-        const mine = e.extensions && typeof e.extensions === 'object' ? e.extensions[NS] || {} : {};
+        const mine = ownExt(e);
         return { id: e.id, lorebookId: bookId, lorebookName: bookName, name: e.comment || '', content: e.content || '', description: mine.description || '', keys: e.key || [], secondaryKeys: e.keysecondary || [], enabled: !e.disabled, constant: !!e.constant, selective: !!e.selective, selectiveLogic: ({ 0: 'and', 1: 'not', 2: 'not_all', 3: 'and_all' })[e.selective_logic] || 'and', order: e.order_value, useRegex: !!e.use_regex, caseSensitive: !!e.case_sensitive, tag: mine.tag || '', dynamicState: mine.dynamicState || {}, locked: false };
     };
     async function entries(userId, bookId) {
@@ -142,7 +145,7 @@ export function createHostAdapter(api, { log = () => {} } = {}) {
         const list = await pages(userId, o => api.world_books.entries.list(bookId, o));
         return list.map(e => shapeEntry(e, bookId, ''));
     }
-    /** Marinara-shaped fields -> Lumiverse entry fields. Our own markers go into extensions[anon_memory_lv] only. */
+    /** Marinara-shaped fields -> Lumiverse entry fields. Our own markers go into extensions[anon_community_lv] only. */
     const toEntryFields = f => {
         const out = {};
         if (f.name !== undefined) out.comment = String(f.name);
@@ -167,7 +170,7 @@ export function createHostAdapter(api, { log = () => {} } = {}) {
         let e = await call(() => api.world_books.entries.update(entryId, input, userId));
         // description lives in our namespace; setExtension keeps other extensions' keys (AGENTS 2: extensions are written through a namespace)
         if (fields.description !== undefined && typeof api.world_books.entries.setExtension === 'function') {
-            const prev = (e.extensions && e.extensions[NS]) || {};
+            const prev = ownExt(e);
             e = await call(() => api.world_books.entries.setExtension(entryId, NS, { ...prev, description: String(fields.description) }, userId)) || e;
         }
         return shapeEntry(e, bookId, '');
@@ -185,25 +188,12 @@ export function createHostAdapter(api, { log = () => {} } = {}) {
         return typeof text === 'string' ? text : '';
     }
 
-    // ---- I: long-term memory ----
+    // ---- I: Lumiverse's own long-term memory (chat memories), read-only ----
     async function ltm(userId, chatId, topK = 6) {
         need(userId);
         const r = await call(() => api.chats.getMemories(chatId, { topK, userId }));
         return { chunks: (r?.chunks || []).map(c => ({ chunk: { text: c.content ?? c.text ?? '', title: c.title || '', status: 'active' }, score: c.score })), formatted: r?.formatted || '', enabled: r?.enabled !== false };
     }
 
-    // ---- T: embeddings ----
-    async function embeddingConnections(userId) {
-        need(userId);
-        if (!api.embeddings?.listConnections) throw Object.assign(new Error('이 루미버스는 임베딩 API를 제공하지 않습니다.'), { code: 'permission' });
-        return call(() => api.embeddings.listConnections({ userId }));
-    }
-    async function embed(userId, { texts, connectionId, inputType, signal }) {
-        need(userId);
-        if (!api.embeddings?.embed) throw Object.assign(new Error('이 호스트는 임베딩을 지원하지 않습니다.'), { code: 'permission' });
-        const res = await call(() => api.embeddings.embed({ texts, ...(connectionId ? { connection_id: connectionId } : {}), input_type: inputType === 'query' ? 'query' : 'passage', userId }, { signal }));
-        return res;
-    }
-
-    return { connections, chatsList, chat, rawChat, allMessages, messages, character, persona, characterName, lorebooks, lorebook, entries, createEntry, updateEntry, generate, ltm, embeddingConnections, embed, has, activePersonaId };
+    return { connections, chatsList, chat, rawChat, allMessages, messages, character, persona, characterName, lorebooks, lorebook, entries, createEntry, updateEntry, generate, ltm, has, activePersonaId };
 }

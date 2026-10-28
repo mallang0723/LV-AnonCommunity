@@ -1,6 +1,6 @@
-// QA backend: the real backend entry (src/backend.js) on the in-memory fake Spindle host (tests/fake.js), seeded with a story,
-// a finished memory (ledger / scenes / facts / chapters) and an anon community board. Runs in the QA script's node process; the
-// harness page talks to it over the stand-in channel (/__rpc, /__poll). No model, no network: the "model" is tests/fake-model.js.
+// QA backend: the real backend entry (src/backend.js) on the in-memory fake Spindle host (tests/fake.js), seeded with a story
+// and an anon community board. Runs in the QA script's node process; the
+// harness page talks to it over the stand-in channel (/__rpc, /__poll). No model, no network: the "model" is the fake host's fixed line.
 import { fake } from '../tests/fake.js';
 import { start } from '../src/backend.js';
 
@@ -27,20 +27,9 @@ export async function createQaEnv({ messages = 44 } = {}) {
     f.chats.get('chat-a').character_id = 'char-haru';
     f.chats.get('chat-a').metadata = { chat_world_book_ids: ['wb-town'], loom_summary: '하루와 서아는 가을 축제를 준비하며 가까워졌다.' };
     f.state.userRequired = true;
-    start({ ...f.api, log: { info() {} } }, { tunables: { SCENE_MIN_PENDING: 1 }, store: { debounceMs: 0 }, afterReplyMs: 20 });
+    start({ ...f.api, log: { info() {} } }, { store: { debounceMs: 0 } });
     const U = 'qa-user';
     const call = (m, p, b) => f.rpc(m, p, b, U);
-    await call('POST', 'ext/settings', { window: 8 });
-    await call('POST', 'memory-module/settings', { connection: 'conn-a' });
-    await call('POST', 'memory-module/settings/recall', { mode: 'fast' });
-    await call('POST', 'memory-module/chats/chat-a/start', {});
-    const t0 = Date.now();
-    for (;;) {
-        const r = (await call('GET', 'memory-module/chats/chat-a')).data;
-        if (r.job.state !== 'running' && r.sceneJob.state === 'done' && r.job.state === 'done') break;
-        if (Date.now() - t0 > 30000) throw new Error('QA memory seed did not finish');
-        await new Promise(r => setTimeout(r, 25));
-    }
     await call('POST', 'anon/storage', { patch: { anonymousCommunityV2: seedAnon('chat-a') } });
     outbox.length = 0;
     return {

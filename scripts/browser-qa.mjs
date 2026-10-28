@@ -22,7 +22,7 @@ const originsWanted = (process.env.QA_ORIGINS || '').split(',').filter(Boolean);
 const shotDir = process.env.QA_SHOT_DIR || path.join(os.homedir(), 'qa-work/marinara-anon-lv/qa-shots');
 const VIEWPORTS = [{ width: 360, height: 460, touch: true }, { width: 360, height: 740, touch: true }, { width: 390, height: 844, touch: true }, { width: 1280, height: 800, touch: false }];
 const HOST_THEMES = ['default-dark', 'lumiverse-light'];
-const parts = (process.env.QA_PARTS || 'drawer,memory,anon,guard').split(',');
+const parts = (process.env.QA_PARTS || 'drawer,anon,guard').split(',');
 const innerWidthOf = vp => vp.width;
 const root = process.cwd();
 const qa = await createQaServer(root);
@@ -42,7 +42,6 @@ const failures = [], rows = [], envRows = [], notes = [];
 // ---------- in-page measurement ----------
 function measure({ target, secondarySel, mainScrollers }) {
     const rootOf = key => {
-        if (key === 'memory') return document.querySelector('#memory-module-library')?.shadowRoot;
         if (key === 'anon') return document.querySelector('#acm-root-v2')?.shadowRoot;
         return qa.drawerRoot(key.replace('drawer-', ''));
     };
@@ -84,8 +83,8 @@ function measure({ target, secondarySel, mainScrollers }) {
         counts: { texts: texts.length, taps: taps.length },
     };
 }
-const SECONDARY = 'small, sup, time, .hint, .muted, .eyebrow, [class*="meta"], [class*="hint"], [class*="foot"], [class*="stamp"], [class*="clock"], .num, .cno, .ct, .nk, .no-c, .pv, .imgic, .bm-room, .badge, [class*="badge"], .am-hint, .am-stat, .launch-sub, .brand small, .nav-label, .side-bottom small, .rail-note p, em, .dcat, .cm, .file-code, .file-range, .file-spine, .chip-id, .event-no, .pill, .editor-number, .stamp, .count, .metric small, .metric span';
-const MAIN_SCROLLERS = { memory: ['#content', '.inspector', '.sidebar'], anon: ['.scroll', '.room-list', '.sheet', '.modal'], 'drawer-memory': [], 'drawer-community': [] };
+const SECONDARY = 'small, sup, time, .hint, .muted, .eyebrow, [class*="meta"], [class*="hint"], [class*="foot"], [class*="stamp"], [class*="clock"], .num, .cno, .ct, .nk, .no-c, .pv, .imgic, .bm-room, .badge, [class*="badge"], .ac-hint, .launch-sub, .brand small, .nav-label, .side-bottom small, .rail-note p, em, .dcat, .cm, .file-code, .file-range, .file-spine, .chip-id, .event-no, .pill, .editor-number, .stamp, .count, .metric small, .metric span';
+const MAIN_SCROLLERS = { anon: ['.scroll', '.room-list', '.sheet', '.modal'], 'drawer-community': [] };
 
 try {
     await mkdir(shotDir, { recursive: true });
@@ -135,7 +134,7 @@ try {
             return m;
         };
         const setHost = async name => { hostTheme = name; await page.evaluate(n => qa.setTheme(n), name); await sleep(120); };
-        const evalIn = (key, fn, arg) => page.evaluate(([k, src, a]) => { const r = k === 'memory' ? document.querySelector('#memory-module-library')?.shadowRoot : document.querySelector('#acm-root-v2')?.shadowRoot; return new Function('root', 'arg', src)(r, a); }, [key, fn, arg]);
+        const evalIn = (key, fn, arg) => page.evaluate(([k, src, a]) => { const r = document.querySelector('#acm-root-v2')?.shadowRoot; return new Function('root', 'arg', src)(r, a); }, [key, fn, arg]);
         const click = async (key, sel, label) => { const ok = await evalIn(key, 'const b = root.querySelector(arg); if (!b) return false; b.scrollIntoView({block:"center"}); b.click(); return true;', sel); if (!ok) throw Error('missing ' + (label || sel)); await sleep(250); };
 
         await step('environment', async () => {
@@ -149,7 +148,7 @@ try {
         for (const theme of (parts.includes('drawer') ? HOST_THEMES : [])) {
             await setHost(theme);
             await step(`drawer tabs [${theme}]`, async () => {
-                for (const id of ['memory', 'community']) {
+                for (const id of ['community']) {
                     await page.evaluate(i => qa.openTab(i), id);
                     await sleep(500);
                     await check(`drawer-${id}`, `drawer-${id}`);
@@ -157,57 +156,39 @@ try {
             });
         }
         await setHost('default-dark');
-        if (parts.includes('drawer')) await step('drawer tabs: current chat is read on open (no onActivate first value)', async () => {
-            await page.evaluate(() => qa.openTab('memory'));
+        if (parts.includes('drawer')) await step('drawer tab: current chat is read on open and on chat change (no onActivate first value)', async () => {
+            await page.evaluate(() => qa.openTab('community'));
             await sleep(400);
-            const txt = await page.evaluate(() => qa.drawerRoot('memory').innerText);
-            if (!/이 방은 기억이 (켜져|꺼져) 있어요/.test(txt)) throw Error('drawer card did not show the chat status: ' + txt.slice(0, 120));
-            await page.evaluate(() => qa.switchChat('chat-none'));
+            const txt = await page.evaluate(() => qa.drawerRoot('community').innerText);
+            if (!/지금 열린 채팅의 게시판을 보여 줘요/.test(txt)) throw Error('drawer card did not show the chat status: ' + txt.slice(0, 120));
+            await page.evaluate(() => qa.switchChat(''));
             await sleep(500);
-            const txt2 = await page.evaluate(() => qa.drawerRoot('memory').innerText);
-            if (!/이 방은 기억이 꺼져 있어요/.test(txt2)) throw Error('chat change not reflected: ' + txt2.slice(0, 160));
+            const txt2 = await page.evaluate(() => qa.drawerRoot('community').innerText);
+            if (!/채팅을 열어 두면 그 방의 게시판이 열려요/.test(txt2)) throw Error('chat change not reflected: ' + txt2.slice(0, 160));
             await page.evaluate(() => qa.switchChat('chat-a'));
             await sleep(500);
+            if (await page.evaluate(() => qa.drawerRoot('community').querySelectorAll('.ac-btn').length) < 1) throw Error('no open button');
         });
-
-        // ----- Extras + memory screen -----
-        if (parts.includes('memory')) await step('Extras -> memory screen opens', async () => {
+        if (parts.includes('drawer')) await step('Extras -> anon screen opens', async () => {
             await page.evaluate(() => { document.getElementById('extras-btn').click(); });
             await sleep(100);
-            await page.evaluate(() => qa.clickAction('memory-open'));
-            await page.waitForFunction(() => { const r = document.querySelector('#memory-module-library')?.shadowRoot; const p = r?.querySelector('#panel'); return p && !p.hidden; }, null, { timeout: 8000 });
-            await sleep(900);
+            await page.evaluate(() => qa.clickAction('community-open'));
+            await page.waitForFunction(() => { const p = document.querySelector('#acm-root-v2')?.shadowRoot?.querySelector('.panel'); return p && !p.hidden; }, null, { timeout: 8000 });
+            await sleep(600);
+            await click('anon', '[data-act="close-app"]', 'close');
         });
-        for (const theme of (parts.includes('memory') ? HOST_THEMES : [])) {
-            await setHost(theme);
-            for (const ui of ['dark', 'light']) {
-                await step(`memory tabs [${theme}/${ui}]`, async () => {
-                    const cur = await evalIn('memory', 'return root.host.getAttribute("data-theme")');
-                    if (cur !== ui) await click('memory', '#themeToggle', 'theme toggle');
-                    for (const t of ['home', 'scenes', 'search', 'facts', 'ledger', 'life', 'inject', 'settings']) {
-                        await click('memory', `button[data-tab="${t}"]`, `tab ${t}`);
-                        await sleep(300);
-                        await check(`memory-${ui}-${t}`, 'memory');
-                    }
-                });
-            }
-        }
-        if (parts.includes('memory')) await step('memory: settings saved on pick (connection / recall)', async () => {
-            await click('memory', 'button[data-tab="settings"]', 'settings tab');
-            await sleep(500);
-            await evalIn('memory', 'const s = root.querySelector("#setRecall"); s.value = "off"; s.dispatchEvent(new Event("change", {bubbles:true}));');
-            await sleep(700);
-            const st = await page.evaluate(async () => (await (await fetch('./__rpc', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ frame: { requestId: 'q1', type: 'api', method: 'GET', path: 'memory-module/status' }, user: 'qa-user' }) })).json()).replies[0].data.settings.recall);
-            if (st !== 'off') throw Error('recall mode not saved at once: ' + st);
-        });
-        if (parts.includes('memory')) await step('memory: close and reopen from the drawer', async () => {
-            await click('memory', '#close', 'close');
+        if (parts.includes('drawer')) await step('drawer: the open button opens the screen, the switch is saved', async () => {
+            await page.evaluate(() => qa.openTab('community'));
             await sleep(200);
-            await page.evaluate(() => qa.openTab('memory'));
-            await sleep(200);
-            await page.evaluate(() => qa.drawerRoot('memory').querySelector('button.am-btn').click());
-            await page.waitForFunction(() => { const p = document.querySelector('#memory-module-library')?.shadowRoot?.querySelector('#panel'); return p && !p.hidden; }, null, { timeout: 8000 });
-            await click('memory', '#close', 'close');
+            await page.evaluate(() => qa.drawerRoot('community').querySelector('button.ac-btn').click());
+            await page.waitForFunction(() => { const p = document.querySelector('#acm-root-v2')?.shadowRoot?.querySelector('.panel'); return p && !p.hidden; }, null, { timeout: 8000 });
+            await click('anon', '[data-act="close-app"]', 'close');
+            await page.evaluate(() => qa.drawerRoot('community').querySelector('input[type=checkbox]').click());
+            await sleep(600);
+            const on = await page.evaluate(async () => (await (await fetch('./__rpc', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ frame: { requestId: 'q3', type: 'api', method: 'GET', path: 'ext/settings' }, user: 'qa-user' }) })).json()).replies[0].data.moduleAnon);
+            if (on !== false) throw Error('switch not saved: ' + on);
+            await page.evaluate(() => qa.drawerRoot('community').querySelector('input[type=checkbox]').click());
+            await sleep(600);
         });
 
         // ----- Ctrl+K -> backend -> frontend -----
@@ -250,16 +231,15 @@ try {
         if (parts.includes('guard')) {
             const OPEN = {
                 anon: async () => { await page.evaluate(async () => { await fetch('./__cmd?id=open-community&chat=chat-a'); }); await page.waitForFunction(() => { const p = document.querySelector('#acm-root-v2')?.shadowRoot?.querySelector('.panel'); return p && !p.hidden; }, null, { timeout: 8000 }); },
-                memory: async () => { await page.evaluate(() => { document.getElementById('extras-btn').click(); }); await sleep(100); await page.evaluate(() => qa.clickAction('memory-open')); await page.waitForFunction(() => { const p = document.querySelector('#memory-module-library')?.shadowRoot?.querySelector('#panel'); return p && !p.hidden; }, null, { timeout: 8000 }); },
             };
-            const isOpen = key => page.evaluate(k => { const r = k === 'anon' ? document.querySelector('#acm-root-v2')?.shadowRoot?.querySelector('.panel') : document.querySelector('#memory-module-library')?.shadowRoot?.querySelector('#panel'); return !!r && !r.hidden; }, key);
+            const isOpen = key => page.evaluate(() => { const r = document.querySelector('#acm-root-v2')?.shadowRoot?.querySelector('.panel'); return !!r && !r.hidden; }, key);
             const guardInfo = () => page.evaluate(() => {
-                const h = document.getElementById('am-overlay-guard'); const b = h?.shadowRoot?.querySelector('button'); if (!b) return null;
+                const h = document.getElementById('ac-overlay-guard'); const b = h?.shadowRoot?.querySelector('button'); if (!b) return null;
                 const r = b.getBoundingClientRect(), cs = getComputedStyle(b);
                 const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
                 return { w: r.width, h: r.height, right: innerWidth - r.right, top: r.top, shown: cs.display !== 'none' && r.width > 0, hit: hit === h, label: b.getAttribute('aria-label'), bg: cs.backgroundColor, fg: cs.color, histLen: history.length };
             });
-            for (const key of ['anon', 'memory']) {
+            for (const key of ['anon']) {
                 for (const theme of HOST_THEMES) {
                     await setHost(theme);
                     await step(`${key} close control [${theme}]`, async () => {
@@ -276,7 +256,7 @@ try {
                             if (await isOpen(key)) throw Error('overlay still open after tapping the close button');
                             if (await guardInfo()) throw Error('close button still in the page after closing');
                             // closing leaves no stale history entry on top, and reopening works with the state kept
-                            const st = await page.evaluate(() => history.state && history.state.__amOverlay);
+                            const st = await page.evaluate(() => history.state && history.state.__acOverlay);
                             if (st) throw Error('history entry of the overlay left behind: ' + st);
                             await OPEN[key](); await sleep(300);
                             if (!(await guardInfo())?.shown) throw Error('close button missing after reopening');

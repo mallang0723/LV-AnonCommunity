@@ -15,12 +15,12 @@ test('every store call requires a userId', async () => {
 
 test('round trip and fallback; a missing file is not "broken"', async () => {
     const { f, s } = mk();
-    assert.deepEqual(await s.getJson(U, 'memory/settings.json', { x: 1 }), { x: 1 });
+    assert.deepEqual(await s.getJson(U, 'anon/settings.json', { x: 1 }), { x: 1 });
     assert.equal(s.brokenList(U).length, 0);
-    await s.setJson(U, 'memory/settings.json', { connection: 'c1' });
-    assert.deepEqual(await s.getJson(U, 'memory/settings.json', null), { connection: 'c1' });
-    assert.ok(f.files.has(`${U}:memory/settings.json`));
-    assert.ok(!f.files.get(`${U}:memory/settings.json`).includes('\n'), 'compact JSON, not the 2-space default of setJson');
+    await s.setJson(U, 'anon/settings.json', { connection: 'c1' });
+    assert.deepEqual(await s.getJson(U, 'anon/settings.json', null), { connection: 'c1' });
+    assert.ok(f.files.has(`${U}:anon/settings.json`));
+    assert.ok(!f.files.get(`${U}:anon/settings.json`).includes('\n'), 'compact JSON, not the 2-space default of setJson');
 });
 
 test('users are isolated', async () => {
@@ -31,35 +31,35 @@ test('users are isolated', async () => {
 
 test('broken JSON: copy kept aside once, file never overwritten, fixing it lifts the block', async () => {
     const { f, s } = mk({ now: () => new Date('2026-10-26T01:02:03.456Z') });
-    f.files.set(`${U}:memory/chats/c1.json`, '{"version":1,');
-    assert.equal(await s.getJson(U, 'memory/chats/c1.json', null), null);
-    const copy = 'memory/chats/c1.json.broken-2026-10-26T01-02-03-456Z';
+    f.files.set(`${U}:anon/boards/c1.json`, '{"version":1,');
+    assert.equal(await s.getJson(U, 'anon/boards/c1.json', null), null);
+    const copy = 'anon/boards/c1.json.broken-2026-10-26T01-02-03-456Z';
     assert.equal(f.files.get(`${U}:${copy}`), '{"version":1,');
     assert.equal(s.brokenList(U).length, 1);
-    await assert.rejects(async () => s.setJson(U, 'memory/chats/c1.json', { version: 1 }), e => e.code === 'broken' && /덮어쓰지 않도록/.test(e.message) && e.message.includes(copy));
-    assert.equal(f.files.get(`${U}:memory/chats/c1.json`), '{"version":1,', 'original untouched');
-    await s.getJson(U, 'memory/chats/c1.json', null);       // second read does not make a second copy
+    await assert.rejects(async () => s.setJson(U, 'anon/boards/c1.json', { version: 1 }), e => e.code === 'broken' && /덮어쓰지 않도록/.test(e.message) && e.message.includes(copy));
+    assert.equal(f.files.get(`${U}:anon/boards/c1.json`), '{"version":1,', 'original untouched');
+    await s.getJson(U, 'anon/boards/c1.json', null);       // second read does not make a second copy
     assert.equal([...f.files.keys()].filter(k => k.includes('.broken-')).length, 1);
-    f.files.set(`${U}:memory/chats/c1.json`, '{"version":1}');
-    assert.deepEqual(await s.getJson(U, 'memory/chats/c1.json', null), { version: 1 });
-    await s.setJson(U, 'memory/chats/c1.json', { version: 1, ok: true });   // block lifted
+    f.files.set(`${U}:anon/boards/c1.json`, '{"version":1}');
+    assert.deepEqual(await s.getJson(U, 'anon/boards/c1.json', null), { version: 1 });
+    await s.setJson(U, 'anon/boards/c1.json', { version: 1, ok: true });   // block lifted
 });
 
 test('unknown data version is kept and not overwritten', async () => {
     const { f, s } = mk();
-    f.files.set(`${U}:memory/chats/c2.json`, JSON.stringify({ version: 99, threads: [] }));
-    const stored = await s.getJson(U, 'memory/chats/c2.json', null);
-    assert.equal(await s.supported(U, 'memory/chats/c2.json', stored, 1), null);
+    f.files.set(`${U}:anon/boards/c2.json`, JSON.stringify({ version: 99, threads: [] }));
+    const stored = await s.getJson(U, 'anon/boards/c2.json', null);
+    assert.equal(await s.supported(U, 'anon/boards/c2.json', stored, 1), null);
     assert.equal(s.brokenList(U)[0].reason, 'version');
-    await assert.rejects(async () => s.setJson(U, 'memory/chats/c2.json', {}), e => e.code === 'broken' && /모르는 형식/.test(e.message));
+    await assert.rejects(async () => s.setJson(U, 'anon/boards/c2.json', {}), e => e.code === 'broken' && /모르는 형식/.test(e.message));
 });
 
 test('replaceable broken files (vector index) may be rebuilt', async () => {
     const { f, s } = mk();
-    f.files.set(`${U}:memory/chats/c3.vectors.json`, 'nope');
-    assert.equal(await s.getJson(U, 'memory/chats/c3.vectors.json', null, { replaceable: true }), null);
-    await s.setJson(U, 'memory/chats/c3.vectors.json', { items: {} });
-    assert.deepEqual(JSON.parse(f.files.get(`${U}:memory/chats/c3.vectors.json`)), { items: {} });
+    f.files.set(`${U}:anon/boards/c3.vectors.json`, 'nope');
+    assert.equal(await s.getJson(U, 'anon/boards/c3.vectors.json', null, { replaceable: true }), null);
+    await s.setJson(U, 'anon/boards/c3.vectors.json', { items: {} });
+    assert.deepEqual(JSON.parse(f.files.get(`${U}:anon/boards/c3.vectors.json`)), { items: {} });
 });
 
 test('debounce: several writes of one key within the window become one write of the last value', async () => {

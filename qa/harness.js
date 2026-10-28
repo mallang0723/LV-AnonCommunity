@@ -42,7 +42,7 @@ const ctx = {
             button.addEventListener('click', () => showTab(t));
             sidebar.append(button);
             tabs.push(t);
-            return { root, tabId: 'anon_memory_lv:' + o.id, setTitle() {}, setShortName() {}, setBadge() {}, activate() { showTab(t); }, onActivate(fn) { t.activators.add(fn); return () => t.activators.delete(fn); }, destroy() { wrap.remove(); button.remove(); tabs.splice(tabs.indexOf(t), 1); } };
+            return { root, tabId: 'anon_community_lv:' + o.id, setTitle() {}, setShortName() {}, setBadge() {}, activate() { showTab(t); }, onActivate(fn) { t.activators.add(fn); return () => t.activators.delete(fn); }, destroy() { wrap.remove(); button.remove(); tabs.splice(tabs.indexOf(t), 1); } };
         },
         registerInputBarAction(o) {
             const hs = new Set();
@@ -78,7 +78,7 @@ setTheme('default-dark');
 let dispose = null;
 const mount = () => { dispose = setup(ctx); };
 mount();
-const shadowRoots = () => [...document.querySelectorAll('#memory-module-library, #acm-root-v2')].map(h => h.shadowRoot).filter(Boolean);
+const shadowRoots = () => [...document.querySelectorAll('#acm-root-v2')].map(h => h.shadowRoot).filter(Boolean);
 window.qa = {
     ctx, setTheme, tabs, actions, toasts,
     themes: Object.keys(hostThemes).filter(k => !k.startsWith('_')),

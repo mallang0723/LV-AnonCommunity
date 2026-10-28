@@ -76,8 +76,17 @@ export function patchAnon(source, { vm = false } = {}) {
     s = replaceAnchor(s, '    document.body.append(host);\n    registerCleanup(() => host.remove());', '    LV.mountHost(host);\n    registerCleanup(() => host.remove());', { name: 'mount host' });
     // no floating launcher: the drawer tab, the input-bar action and Ctrl+K open the panel
     s = replaceAnchor(s, '<button type="button" class="launcher" data-act="toggle-app" aria-label="익명 커뮤니티 열기" title="끌어서 옮길 수 있어요"><b>커뮤니티</b></button>\n      ', '', { name: 'launcher button' });
-    // the memory read goes to the same-worker function (SPEC row R), not to a second extension
-    s = replaceAnchor(s, 'api("memory-module/chats/"+encodeURIComponent(chatId)', 'api("anon-memory/chats/"+encodeURIComponent(chatId)', { name: 'memory read path' });
+    // this build is the community only: the original's optional "기억 서재" reference (memory library) is removed completely
+    // (source list, chip, settings switch, status line, the read itself, the three prompt call sites, the default and its sanitizer)
+    s = replaceAnchor(s, ',["ltmRead","LTM 기억"],["memoryRead","기억 서재"]];', ',["ltmRead","LTM 기억"]];', { name: 'memory source chip' });
+    s = replaceAnchor(s, '${s.memoryRead ? `<div class="ref-sub">${memoryStatusHtml(chatId)}</div>` : ""}', '', { name: 'memory status line' });
+    s = replaceRange(s, '<label class="rowset"><span>기억 서재<small>', '<h2>채팅 요약 참고</h2>', '', 'memory settings switch');
+    s = replaceAnchor(s, ',"ltmRead","memoryRead"].includes(key)', ',"ltmRead"].includes(key)', { name: 'memory toggle key' });
+    s = replaceAnchor(s, ' memoryRead: true,', '', { name: 'memory default' });
+    s = replaceAnchor(s, ' memoryRead: s.memoryRead !== false,', '', { name: 'memory sanitizer' });
+    s = replaceAnchor(s, '      const memory = await timedSource("기억 서재",()=>readMemoryReferences(chatId,id.povMode));\n', '', { name: 'memory read call', count: 3 });
+    s = replaceAnchor(s, '${memory ? `${memory}\\n\\n` : ""}', '', { name: 'memory prompt part', count: 3 });
+    s = replaceRange(s, '  // ── 기억 서재(marinara-memory-module) 연동 ──', '  const loreReadCache = new Map();', '', 'memory library block');
     // our override sheet (sizes / tap targets / host theme) comes after the original's CSS, in all three places it is used
     s = replaceAnchor(s, 'sheet.replaceSync(SHADOW_CSS + POV_CSS)', 'sheet.replaceSync(SHADOW_CSS + POV_CSS + LV.css)', { name: 'css adopted' });
     s = replaceAnchor(s, 'st.textContent = SHADOW_CSS + POV_CSS;', 'st.textContent = SHADOW_CSS + POV_CSS + LV.css;', { name: 'css style tag' });
@@ -93,5 +102,6 @@ export function patchAnon(source, { vm = false } = {}) {
     s = replaceAnchor(s, '    panel.hidden = !state.open;\n    if (!state.open) { panel.replaceChildren(); return; }', '    panel.hidden = !state.open;\n    LV.onOpen?.(state.open);\n    if (!state.open) { panel.replaceChildren(); return; }', { name: 'open state hook' });
     // return a handle instead of an immediately-invoked function
     s = replaceAnchor(s, '  else installDom();\n})();', vm ? '  else installDom();\n})();' : '  else installDom();\n  return { open: () => openApp(), close: () => closeApp(), dispose: cleanup, isOpen: () => state.open, refreshMaterial: () => lvSchedulePush(0) };\n}', { name: 'iife close' });
-    return vm ? `const NULL_LV = { activeChatId: () => "", mountHost() {}, onChat: () => () => {}, setRpMaterial: async () => {}, onRpMaterialUsed: () => () => {}, onOpen() {}, css: "" };\n${s}` : s;
+    // vm form only: community-v53 assigns a stub to the removed readMemoryReferences; a plain binding keeps that assignment legal
+    return vm ? `let readMemoryReferences;\nconst NULL_LV = { activeChatId: () => "", mountHost() {}, onChat: () => () => {}, setRpMaterial: async () => {}, onRpMaterialUsed: () => () => {}, onOpen() {}, css: "" };\n${s}` : s;
 }

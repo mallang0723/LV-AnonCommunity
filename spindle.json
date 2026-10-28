@@ -1,8 +1,8 @@
 {
-  "version": "0.2.0-lv.1",
-  "name": "익명 커뮤니티 + 기억 서재 (Lumiverse)",
-  "identifier": "anon_memory_lv",
-  "author": "mallang0723 (personal port); originals by tlsiddl: 익명 커뮤니티 (marinara-anon-community) and 기억 서재 (marinara-memory-module)",
+  "version": "1.0.0-lv.1",
+  "name": "익명 커뮤니티 (Lumiverse)",
+  "identifier": "anon_community_lv",
+  "author": "mallang0723 (personal port); original by tlsiddl: 익명 커뮤니티 (marinara-anon-community)",
   "github": "https://github.com/mallang0723/LV-AnonMemory",
   "homepage": "https://github.com/tlsiddl/marinara-anon-community",
   "description": "루미버스용 · 비공식 개인 이식, 재배포 금지 (원 공유글 기준 MIT, 개인용 비공개 포팅)",
