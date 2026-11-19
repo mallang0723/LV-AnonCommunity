@@ -96,10 +96,18 @@ export function createHostAdapter(api, { log = () => {} } = {}) {
         const rows = await call(() => api.chat.getMessages(chatId));
         return (rows || []).map(shapeMessage).sort((a, b) => a.number - b.number);
     }
-    /** Marinara's `GET chats/:id/messages?limit=N`: the newest N, oldest first, in the shape the anon screen reads. */
+    /** Marinara's `GET chats/:id/messages?limit=N`: the newest N, oldest first, in the shape the anon screen reads. Reads only the tail
+     *  (getMessages tail, host capability chat-lean-messages-v1); a host that refuses the option gets the old whole read (sliced). */
     async function messages(userId, chatId, limit = 50) {
-        const all = await allMessages(userId, chatId);
         const n = Math.max(1, Math.min(500, Number(limit) || 50));
+        let tail = null;
+        need(userId);
+        await rawChat(userId, chatId);   // getMessages has no user argument: authorize before reading
+        try {
+            const rows = await api.chat.getMessages(chatId, { tail: n, light: true });
+            if (Array.isArray(rows)) tail = rows.map(shapeMessage).sort((a, b) => a.number - b.number);
+        } catch (e) { if (/PERMISSION_DENIED/.test(String(e?.message || e))) throw wrapHostError(e); log('tail read refused, reading all', e); }
+        const all = tail || await allMessages(userId, chatId);
         return all.slice(-n).map(m => ({ id: m.id, role: m.role, content: m.content, name: m.name, characterName: m.role === 'assistant' ? m.name : undefined, extra: { hiddenFromUser: false, hidden: m.hidden }, createdAt: m.createdAt, number: m.number }));
     }
 
@@ -195,5 +203,37 @@ export function createHostAdapter(api, { log = () => {} } = {}) {
         return { chunks: (r?.chunks || []).map(c => ({ chunk: { text: c.content ?? c.text ?? '', title: c.title || '', status: 'active' }, score: c.score })), formatted: r?.formatted || '', enabled: r?.enabled !== false };
     }
 
-    return { connections, chatsList, chat, rawChat, allMessages, messages, character, persona, characterName, lorebooks, lorebook, entries, createEntry, updateEntry, generate, ltm, has, activePersonaId };
+    // ---- J: the memory library's ledger text ("기억 서재 참고") over the rpcPool, see docs/anon-2.3.58-parity.md ----
+    // The Memory Library (identifier anon_memory_lv) answers `anon_memory_lv.rendered`; the request goes out on our own
+    // `anon_community_lv.mem-req` (one value per extension, so calls are serialised). Shapes: its src/adapter/reference.js.
+    const MEMORY_ID = 'anon_memory_lv', REQ_CHANNEL = 'mem-req';
+    let memoryChain = Promise.resolve(), memorySeq = 0;
+    const memoryError = (message, status) => Object.assign(new Error(message), status ? { status } : {});
+    async function memoryOnce(userId, chatId) {
+        const pool = api.rpcPool;
+        if (!pool?.sync || !pool?.read) throw memoryError('기억 서재를 찾지 못했습니다.', 404);
+        await rawChat(userId, chatId);
+        const nonce = `${Date.now().toString(36)}-${++memorySeq}`;
+        pool.sync(REQ_CHANNEL, { v: 1, nonce, userId, chatId }, { requires: [] });
+        let out;
+        try { out = await pool.read(`${MEMORY_ID}.rendered`); }
+        catch (e) {
+            const m = String(e?.message || e);
+            // not registered = the Memory Library is not installed or not running: the original's "no memory module" (404)
+            if (/not registered|not found/i.test(m)) throw memoryError('기억 서재를 찾지 못했습니다.', 404);
+            throw memoryError(`기억 서재 응답 실패: ${m.split('\n')[0].slice(0, 160)}`);
+        }
+        if (!out || typeof out !== 'object' || out.v !== 1 || out.nonce !== nonce || out.chatId !== chatId || out.userId !== userId) throw memoryError('기억 서재 응답 형식을 읽지 못했어요.', 404);
+        if (out.state === 'absent') throw memoryError('기억 서재가 꺼져 있습니다.', 404);
+        return { enabled: out.enabled === true, rendered: typeof out.rendered === 'string' ? out.rendered : '' };
+    }
+    /** What GET memory-module/chats/:id gave the original: { enabled, rendered }. Throws status 404 when there is no memory library. */
+    async function memory(userId, chatId) {
+        need(userId);
+        const run = memoryChain.then(() => memoryOnce(userId, chatId));
+        memoryChain = run.catch(() => {});
+        return run;
+    }
+
+    return { connections, chatsList, chat, rawChat, allMessages, messages, character, persona, characterName, lorebooks, lorebook, entries, createEntry, updateEntry, generate, ltm, memory, has, activePersonaId };
 }

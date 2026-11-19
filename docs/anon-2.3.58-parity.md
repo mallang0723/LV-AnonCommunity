@@ -1,8 +1,32 @@
-# 원작 2.3.56 → 2.3.58 변경 반영표 (원작 7984842)
+# 원작 2.3.56 → 2.3.58 변경 반영표 (원작 7984842) + 1.0.2-lv.1 복원 두 건
+
+## 1.0.2-lv.1: 원작에서 빠졌던 두 가지를 복원 (관리자 결정 11-19 "복원")
+
+| 원작 기능 | 1.0.0·1.0.1 | 1.0.2-lv.1 | 방식 |
+|---|---|---|---|
+| 「기억 서재 참고」: 생성 참고 칩·설정 스위치·상태 줄·읽기(최대 16,000자)·프롬프트 3곳·기본값·정규화 (v52) | 없음(앵커로 제거) | **있음** | 원본 코드가 그대로 실행된다. `api("memory-module/chats/:id")`만 어댑터 라우트가 받아 기억 서재 확장에 rpcPool로 묻는다. 확장이 없거나 꺼져 있으면 404 → 원작의 "기억 모듈 없음" 경로(상태 줄 숨김, 아무것도 전송 안 함) |
+| 보내는 글(`body.userMessage`)의 RP 시각 우선, 없으면 저장된 메시지 (v42/v48, 원본 2922행) | 대역이면서 동작이 달랐음(저장 메시지 8개만) | **대역(동작 동일)** | 아래 |
+
+**패치 앵커 변경(스크립트 생성, 원본 파일은 그대로)**: 제거 — `memory …` 9개 앵커(칩·상태 줄·설정 스위치·토글 키·기본값·정규화·읽기 호출 3곳·프롬프트 3곳·기억 서재 블록). 수정 — `rp material hook` 범위 교체 안에서 `lvPushRpMaterial(chatId, outgoing)`: `parseRpTime(sent?.text) ?? rememberRpTime(chatId, messages)`(원본 식 그대로), 보내는 글 알림 수신 `LV.onUserMessage`, 답 표식 `forMessage`. vm 형태에서 `let readMemoryReferences;` 줄 제거. 앵커 총 14개(전 13개 + 기존 대역 1개 범위 교체).
+
+**기억 서재 채널**: rpcPool에는 인자도 사용자도 없다(`read(endpoint)` → 핸들러 ctx는 `{endpoint, requesterExtensionId, effectivePermissions}`뿐). 그래서 요청 쪽(익명)이 `anon_community_lv.mem-req = {v, nonce, userId, chatId}`를 올리고(정책 `requires: []`, 아이디만 담김) `anon_memory_lv.rendered`를 읽으면, 기억 서재(≥ 1.4.2-lv.1, `src/adapter/reference.js`)가 그 요청 값을 읽어 `host.rawChat(userId, chatId)`로 채팅이 그 사용자의 것인지 확인한 뒤 `{state, enabled, rendered}`를 돌려준다. 호출은 직렬화하고 nonce·userId·chatId가 답에 되돌아와야 받는다. 허용 요청자는 `anon_community_lv` 하나, 엔드포인트는 `chats`·`chat_mutation`을 명시. **사용자 범위는 호스트가 보증하지 않는다**(요청 쪽이 userId를 주장하고 기억 서재가 채팅 소유를 확인). 마스터 스위치 꺼짐은 "기억 서재 없음"(404)으로, 방별 꺼짐은 원작의 `enabled:false`("이 방은 … 꺼져 있어 넣지 않았어요")로 매핑.
+
+**보내는 글의 시각**: Lumiverse는 사용자 글을 먼저 저장하고 생성한다. 백엔드가 `MESSAGE_SENT`(사용자 글)를 받아 화면에 `{messageId, text}`를 알리고, 화면이 원본 식 `parseRpTime(보내는 글) ?? rememberRpTime(저장 메시지 꼬리 8개)`로 자동 소재를 다시 계산해 `forMessage`로 넘긴다. 인터셉터는 그 답을 최대 6초 기다린다. 시간 초과·화면 없음이면 고른 원문만 붙인다(원작도 조회 실패 시 고른 원문만). 화면이 한 번도 답하지 않은 방이나 답하지 않은 뒤에는 기다리지 않는다. 최근 메시지는 `getMessages({tail:8, light:true})`로만 읽는다(대화 전체 조회 없음).
+
+**남은 없음/대역 (전체 이식 기준)**
+- 대역: 원작 `window.fetch` 후킹 → 화면이 만든 소재를 백엔드에 넘기고 단일 인터셉터가 시스템 메시지로 붙임(동작 동일화는 위, 시험은 `tests/rp-material-e2e.test.js`).
+- 대역: 채팅 요약은 `chat.metadata.loom_summary`, LTM은 Lumiverse `getMemories`(점수·가중치 조절 없음).
+- 없음: 떠 있는 `커뮤니티` 런처 버튼(서랍 탭·Extras·Ctrl+K로 대체).
+- 원작과 다른 점(이번 범위 밖, 기존): 고른 원문은 `normal` 생성에만 붙는다. 원작은 다시 생성·이어쓰기에도 고른 원문을 붙였다.
+- 미검증: 실제 Lumiverse에서 기억 서재 참고 칩·rpcPool 왕복·`MESSAGE_SENT` 순서(단위·가짜 호스트 시험만).
+
+---
+
+## 원작 2.3.56 → 2.3.58 변경 (원작 7984842)
 
 원작 3커밋(0020802, 9479cb2, 7984842)의 변경 전부가 `extension.js` 한 파일 안에 있고, 이식본은 그 파일을 바이트 그대로 싣는다
 (`src/anon/vendor/extension.orig.js`, sha256 `ca476fe4e61a42a3848fea3e1579133631256667c77cc28307b166d83a06d517`).
-패치 앵커 변경 0건. 아래 모든 항목은 원본 코드가 그대로 실행되므로 호스트별 대역이 필요 없다.
+(2.3.58 반영 당시) 패치 앵커 변경 0건. 아래 모든 항목은 원본 코드가 그대로 실행되므로 호스트별 대역이 필요 없다.
 
 | 원작 변경 | 커밋 | 판정 | 비고 |
 |---|---|---|---|
@@ -12,7 +36,7 @@
 | `Date=…\|Time=…`, `날짜=… 시간=…` 키=값 상태창 인식(콜론 외 `=` 허용) | 0020802, 7984842 (2.3.58, PR #1) | 있음 | 원작 시험 rp-time-equals 통과 |
 | 원작 README/CHANGELOG 문구 | 전부 | 해당 없음 | 이식본 README/CHANGELOG에 요지만 기록 |
 
-없음/대역: **없음 0건, 대역 0건.**
+없음/대역(이 델타 한정): **없음 0건, 대역 0건.** 전체 현황은 위 「남은 없음/대역」.
 
-이 이식의 RP 시간 읽기 경로: 어댑터가 최근 메시지를 `limit=8`로만 조회(`patch.mjs`의 `lvPushRpMaterial`)해 원본 `rememberRpTime`→`parseRpTime`에 넘기므로 새 형식도 같은 경로로 적용된다(대화 전체 조회 없음).
+이 이식의 RP 시간 읽기 경로: 어댑터가 보내는 글과 최근 메시지 꼬리 8개만 조회(`patch.mjs`의 `lvPushRpMaterial`)해 원본 `rememberRpTime`→`parseRpTime`에 넘기므로 새 형식도 같은 경로로 적용된다(대화 전체 조회 없음).
 미검증: 실제 Lumiverse 화면에서 새 셀렉트의 표시·저장(단위·원작 시험은 통과, 실호스트 QA는 하지 않음).

@@ -21,7 +21,7 @@ test('start registers one interceptor, the one command and the frontend channel;
     assert.ok(f.frontendHandler);
 });
 
-test('GENERATION_ENDED (normal) spends the board material; errors keep it; only GENERATION_ENDED and CHAT hooks of this build are wired', async () => {
+test('GENERATION_ENDED (normal) spends the board material; errors keep it; only GENERATION_ENDED and MESSAGE_SENT (the message being sent) hooks of this build are wired', async () => {
     const { f, rpc } = boot();
     story(f, 'chat-a', 9);
     await rpc('POST', 'anon/rp-material', { chatId: 'chat-a', pinned: '[게시판 소재] 고른 글' , auto: '[게시판 소재] 자동', ids: ['p1'] });
@@ -34,7 +34,7 @@ test('GENERATION_ENDED (normal) spends the board material; errors keep it; only 
     const after = (await rpc('GET', 'anon/rp-material/chat-a')).data;
     assert.deepEqual(after.ids, []);
     assert.equal(after.pending, true, 'the pinned part stays');
-    assert.deepEqual([...f.handlers.keys()].sort(), ['GENERATION_ENDED']);
+    assert.deepEqual([...f.handlers.keys()].sort(), ['GENERATION_ENDED', 'MESSAGE_SENT']);
     // an event without a user id (cannot be routed) is ignored
     f.emit('GENERATION_ENDED', { generationId: 'g', chatId: 'chat-a' }, undefined);
 });

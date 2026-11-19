@@ -36,6 +36,8 @@ export function registerHostRoutes(router, host, { log = () => {} } = {}) {
         if (c) { c.abort(); return { aborted: true }; }
         return { aborted: false };
     });
+    // the original's 「기억 서재 참고」 reads this (enabled + rendered); answered by the Memory Library extension, 404 when it is not there
+    router.add('GET', 'memory-module/chats/:id', ({ userId, params }) => host.memory(userId, params.id));
     router.add('POST', 'long-term-memory/search', ({ userId, body }) => host.ltm(userId, String(body?.scope?.chatId || ''), Math.min(6, Number(body?.maxChunks) || 6)));
     return { runs };
 }

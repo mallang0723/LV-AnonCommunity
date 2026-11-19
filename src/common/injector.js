@@ -20,6 +20,8 @@ export function createInjector({ anon, settingsOf = async () => ({ moduleAnon: t
             if (typeof userId !== 'string' || !userId || typeof chatId !== 'string' || !chatId) return untouched();
             if (type !== 'normal') return untouched();     // board material goes into live `normal` generations only
             if ((await settingsOf(userId)).moduleAnon === false) return untouched();
+            // the message being sent first (original: parseRpTime(body.userMessage) before the saved ones): the screen recomputes the automatic material for it
+            if (!ctx.isDryRun) await anon?.waitFresh?.(userId, chatId);
             const material = anon?.peek(userId, chatId);
             if (!material?.text || messages.some(m => text(m).includes(material.text.slice(0, 200)))) return untouched();
             const out = messages.map(m => ({ ...m }));

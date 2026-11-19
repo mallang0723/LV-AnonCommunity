@@ -291,8 +291,20 @@ function createHostAdapter(api, { log = () => {} } = {}) {
     return (rows || []).map(shapeMessage).sort((a, b) => a.number - b.number);
   }
   async function messages(userId, chatId, limit = 50) {
-    const all = await allMessages(userId, chatId);
     const n = Math.max(1, Math.min(500, Number(limit) || 50));
+    let tail = null;
+    need(userId);
+    await rawChat(userId, chatId);
+    try {
+      const rows = await api.chat.getMessages(chatId, { tail: n, light: true });
+      if (Array.isArray(rows))
+        tail = rows.map(shapeMessage).sort((a, b) => a.number - b.number);
+    } catch (e) {
+      if (/PERMISSION_DENIED/.test(String(e?.message || e)))
+        throw wrapHostError(e);
+      log("tail read refused, reading all", e);
+    }
+    const all = tail || await allMessages(userId, chatId);
     return all.slice(-n).map((m) => ({ id: m.id, role: m.role, content: m.content, name: m.name, characterName: m.role === "assistant" ? m.name : undefined, extra: { hiddenFromUser: false, hidden: m.hidden }, createdAt: m.createdAt, number: m.number }));
   }
   async function character(userId, id) {
@@ -392,7 +404,39 @@ function createHostAdapter(api, { log = () => {} } = {}) {
     const r = await call(() => api.chats.getMemories(chatId, { topK, userId }));
     return { chunks: (r?.chunks || []).map((c) => ({ chunk: { text: c.content ?? c.text ?? "", title: c.title || "", status: "active" }, score: c.score })), formatted: r?.formatted || "", enabled: r?.enabled !== false };
   }
-  return { connections, chatsList, chat, rawChat, allMessages, messages, character, persona, characterName, lorebooks, lorebook, entries, createEntry, updateEntry, generate, ltm, has, activePersonaId };
+  const MEMORY_ID = "anon_memory_lv", REQ_CHANNEL = "mem-req";
+  let memoryChain = Promise.resolve(), memorySeq = 0;
+  const memoryError = (message, status) => Object.assign(new Error(message), status ? { status } : {});
+  async function memoryOnce(userId, chatId) {
+    const pool = api.rpcPool;
+    if (!pool?.sync || !pool?.read)
+      throw memoryError("\uAE30\uC5B5 \uC11C\uC7AC\uB97C \uCC3E\uC9C0 \uBABB\uD588\uC2B5\uB2C8\uB2E4.", 404);
+    await rawChat(userId, chatId);
+    const nonce = `${Date.now().toString(36)}-${++memorySeq}`;
+    pool.sync(REQ_CHANNEL, { v: 1, nonce, userId, chatId }, { requires: [] });
+    let out;
+    try {
+      out = await pool.read(`${MEMORY_ID}.rendered`);
+    } catch (e) {
+      const m = String(e?.message || e);
+      if (/not registered|not found/i.test(m))
+        throw memoryError("\uAE30\uC5B5 \uC11C\uC7AC\uB97C \uCC3E\uC9C0 \uBABB\uD588\uC2B5\uB2C8\uB2E4.", 404);
+      throw memoryError(`\uAE30\uC5B5 \uC11C\uC7AC \uC751\uB2F5 \uC2E4\uD328: ${m.split(`
+`)[0].slice(0, 160)}`);
+    }
+    if (!out || typeof out !== "object" || out.v !== 1 || out.nonce !== nonce || out.chatId !== chatId || out.userId !== userId)
+      throw memoryError("\uAE30\uC5B5 \uC11C\uC7AC \uC751\uB2F5 \uD615\uC2DD\uC744 \uC77D\uC9C0 \uBABB\uD588\uC5B4\uC694.", 404);
+    if (out.state === "absent")
+      throw memoryError("\uAE30\uC5B5 \uC11C\uC7AC\uAC00 \uAEBC\uC838 \uC788\uC2B5\uB2C8\uB2E4.", 404);
+    return { enabled: out.enabled === true, rendered: typeof out.rendered === "string" ? out.rendered : "" };
+  }
+  async function memory(userId, chatId) {
+    need(userId);
+    const run = memoryChain.then(() => memoryOnce(userId, chatId));
+    memoryChain = run.catch(() => {});
+    return run;
+  }
+  return { connections, chatsList, chat, rawChat, allMessages, messages, character, persona, characterName, lorebooks, lorebook, entries, createEntry, updateEntry, generate, ltm, memory, has, activePersonaId };
 }
 
 // src/common/router.js
@@ -478,6 +522,8 @@ function createInjector({ anon, settingsOf = async () => ({ moduleAnon: true }),
         return untouched();
       if ((await settingsOf(userId)).moduleAnon === false)
         return untouched();
+      if (!ctx.isDryRun)
+        await anon?.waitFresh?.(userId, chatId);
       const material = anon?.peek(userId, chatId);
       if (!material?.text || messages.some((m) => text(m).includes(material.text.slice(0, 200))))
         return untouched();
@@ -546,12 +592,13 @@ function registerHostRoutes(router, host, { log = () => {} } = {}) {
     }
     return { aborted: false };
   });
+  router.add("GET", "memory-module/chats/:id", ({ userId, params }) => host.memory(userId, params.id));
   router.add("POST", "long-term-memory/search", ({ userId, body }) => host.ltm(userId, String(body?.scope?.chatId || ""), Math.min(6, Number(body?.maxChunks) || 6)));
   return { runs };
 }
 
 // src/anon/backend.js
-function createAnonBackend({ log = () => {}, store = null, notify = () => {} } = {}) {
+function createAnonBackend({ log = () => {}, store = null, notify = () => {}, now = () => Date.now(), freshWaitMs = 6000, freshTtlMs = 15000 } = {}) {
   const pending = new Map;
   const key = (userId, chatId) => `${userId}\x00${chatId}`;
   const need = (userId, chatId) => {
@@ -561,15 +608,67 @@ function createAnonBackend({ log = () => {}, store = null, notify = () => {} } =
       throw new Error("chatId required");
   };
   const clip = (v) => String(v || "").trim().slice(0, 60000);
-  function set(userId, chatId, { pinned = "", auto = "", text = "", ids = [] } = {}) {
+  const waiting = new Map;
+  const live = new Map;
+  function sent(userId, chatId, messageId, text) {
+    need(userId, chatId);
+    if (!messageId)
+      return false;
+    let resolve;
+    const promise = new Promise((r) => {
+      resolve = r;
+    });
+    waiting.set(key(userId, chatId), { id: String(messageId), at: now(), promise, resolve });
+    try {
+      notify(userId, { event: "user-message", chatId, messageId: String(messageId), text: String(text || "").slice(0, 1e5) });
+    } catch {}
+    return true;
+  }
+  async function waitFresh(userId, chatId) {
+    const k = key(userId, chatId), w = waiting.get(k);
+    if (!w)
+      return "none";
+    if (now() - w.at > freshTtlMs || live.get(k) !== true) {
+      waiting.delete(k);
+      return "none";
+    }
+    let timer;
+    const timeout = new Promise((r) => {
+      timer = setTimeout(() => r("timeout"), freshWaitMs);
+    });
+    const outcome = await Promise.race([w.promise.then(() => "fresh"), timeout]);
+    clearTimeout(timer);
+    if (waiting.get(k) === w)
+      waiting.delete(k);
+    if (outcome === "timeout") {
+      live.set(k, false);
+      const m = pending.get(k);
+      if (m) {
+        m.auto = "";
+        m.ids = [];
+        if (!m.pinned)
+          pending.delete(k);
+      }
+    }
+    return outcome;
+  }
+  function set(userId, chatId, { pinned = "", auto = "", text = "", ids = [], forMessage = "" } = {}) {
     need(userId, chatId);
     const p = clip(pinned), a = clip(auto || text);
-    if (!p && !a) {
-      pending.delete(key(userId, chatId));
-      return { pending: false };
+    const k = key(userId, chatId);
+    live.set(k, true);
+    try {
+      if (!p && !a) {
+        pending.delete(k);
+        return { pending: false };
+      }
+      pending.set(k, { pinned: p, auto: a, ids: Array.isArray(ids) ? ids.map(String).slice(0, 200) : [], at: Date.now(), used: false });
+      return { pending: true, chars: (p + a).length };
+    } finally {
+      const w = waiting.get(k);
+      if (w && forMessage && String(forMessage) === w.id)
+        w.resolve();
     }
-    pending.set(key(userId, chatId), { pinned: p, auto: a, ids: Array.isArray(ids) ? ids.map(String).slice(0, 200) : [], at: Date.now(), used: false });
-    return { pending: true, chars: (p + a).length };
   }
   function peek(userId, chatId) {
     const m = pending.get(key(userId, chatId));
@@ -639,7 +738,7 @@ function createAnonBackend({ log = () => {}, store = null, notify = () => {} } =
     router.add("GET", "anon/storage", ({ userId }) => storageGet(userId));
     router.add("POST", "anon/storage", ({ userId, body }) => storagePatch(userId, body?.patch));
   }
-  return { set, peek, markUsed, afterReply, clear, registerRoutes, storageGet, storagePatch, size: () => pending.size };
+  return { set, sent, waitFresh, peek, markUsed, afterReply, clear, registerRoutes, storageGet, storagePatch, size: () => pending.size };
 }
 
 // src/backend.js
@@ -657,7 +756,7 @@ function start(api, options = {}) {
   const store = createStore(api, options.store);
   const host = createHostAdapter(api, { log });
   const router = createRouter();
-  const anon = createAnonBackend({ log, store, notify: (userId, msg) => api.sendToFrontend(msg, userId) });
+  const anon = createAnonBackend({ log, store, notify: (userId, msg) => api.sendToFrontend(msg, userId), ...options.anon || {} });
   const disposers = [];
   const settingsOf = async (userId) => {
     const s = await store.getJson(userId, SETTINGS_FILE, {});
@@ -698,6 +797,21 @@ function start(api, options = {}) {
       });
     }
   }
+  let offSent = null;
+  try {
+    offSent = api.on("MESSAGE_SENT", (payload, userId) => {
+      try {
+        const m = payload?.message;
+        if (!userId || typeof payload?.chatId !== "string" || !m || m.is_user !== true || payload.inserted)
+          return;
+        anon.sent(userId, payload.chatId, m.id, typeof m.content === "string" ? m.content : "");
+      } catch (e) {
+        log(`MESSAGE_SENT: ${e?.message || e}`);
+      }
+    });
+  } catch (e) {
+    log(`MESSAGE_SENT: ${e?.message || e}`);
+  }
   wire();
   try {
     offPerm = api.permissions?.onChanged?.(() => wire());
@@ -715,7 +829,7 @@ function start(api, options = {}) {
     log(`commands: ${e?.message || e}`);
   }
   return async () => {
-    for (const d of [offInterceptor, offEnded, offPerm, offCommands, ...disposers]) {
+    for (const d of [offInterceptor, offEnded, offSent, offPerm, offCommands, ...disposers]) {
       try {
         d?.();
       } catch {}

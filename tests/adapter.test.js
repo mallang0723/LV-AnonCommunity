@@ -133,5 +133,59 @@ test('manifest requests only permissions older Lumiverse builds know (no embeddi
     assert.deepEqual([...m.permissions].sort(), ['characters', 'chat_mutation', 'chats', 'generation', 'interceptor', 'personas', 'ui_panels', 'world_books']);
     assert.ok(!m.permissions.includes('embeddings'));
     assert.equal(m.identifier, 'anon_community_lv');
-    assert.equal(m.version, '1.0.1-lv.1');
+    assert.equal(m.version, '1.0.2-lv.1');
+});
+
+// ---- 기억 서재 참고: the Memory Library's rendered ledger over the rpcPool (anon_memory_lv.rendered) ----
+const answer = (over = {}) => req => ({ v: 1, nonce: req.nonce, userId: req.userId, chatId: req.chatId, state: 'ok', enabled: true, rendered: 'LEDGER', ...over });
+
+test('memory: ok / room off / empty map to what the original route gave ({ enabled, rendered })', async () => {
+    const { f, a } = mk();
+    f.rpcPool.peers.set('anon_memory_lv.rendered', answer());
+    assert.deepEqual(await a.memory(U, 'chat-a'), { enabled: true, rendered: 'LEDGER' });
+    f.rpcPool.peers.set('anon_memory_lv.rendered', answer({ state: 'disabled', enabled: false, rendered: '' }));
+    assert.deepEqual(await a.memory(U, 'chat-a'), { enabled: false, rendered: '' });
+    assert.deepEqual(f.rpcPool.policies.get('mem-req'), { requires: [] });
+});
+
+test('memory: library not installed / master switch off / no rpcPool / foreign answer = 404 (the original "no memory module"); a failing library = a plain error', async () => {
+    const { f, a } = mk();
+    await assert.rejects(a.memory(U, 'chat-a'), e => e.status === 404);                       // endpoint not registered
+    f.rpcPool.peers.set('anon_memory_lv.rendered', answer({ state: 'absent', enabled: false }));
+    await assert.rejects(a.memory(U, 'chat-a'), e => e.status === 404);
+    f.rpcPool.peers.set('anon_memory_lv.rendered', req => ({ ...answer()(req), nonce: 'other' }));
+    await assert.rejects(a.memory(U, 'chat-a'), e => e.status === 404);
+    f.rpcPool.peers.set('anon_memory_lv.rendered', () => { throw new Error('Shared RPC endpoint "anon_memory_lv.rendered" timed out'); });
+    await assert.rejects(a.memory(U, 'chat-a'), e => e.status === undefined && /기억 서재 응답 실패/.test(e.message));
+    const none = mk({ noRpcPool: true });
+    await assert.rejects(none.a.memory(U, 'chat-a'), e => e.status === 404);
+    await assert.rejects(a.memory('', 'chat-a'), /userId required/);
+});
+
+test('memory: a chat that is not the asking user\'s is refused before anything is asked of the library', async () => {
+    const { f, a } = mk();
+    f.rpcPool.peers.set('anon_memory_lv.rendered', answer());
+    await assert.rejects(a.memory(U, 'chat-nope'), e => e.status === 404);
+    assert.equal(f.rpcPool.reads.length, 0);
+});
+
+test('memory: simultaneous requests are serialised (one request value per extension), each gets its own answer', async () => {
+    const { f, a } = mk();
+    f.chats.set('chat-b', { id: 'chat-b', character_id: 'char-haru', name: 'B', metadata: {}, created_at: 1, updated_at: 2 });
+    f.rpcPool.peers.set('anon_memory_lv.rendered', async req => { await new Promise(r => setTimeout(r, 5)); return answer({ rendered: `for ${req.chatId}` })(req); });
+    const [x, y, z] = await Promise.all([a.memory(U, 'chat-a'), a.memory(U, 'chat-b'), a.memory(U, 'chat-a')]);
+    assert.deepEqual([x.rendered, y.rendered, z.rendered], ['for chat-a', 'for chat-b', 'for chat-a']);
+});
+
+test('messages: only the tail is read (getMessages tail), and a host without the option falls back to the whole read', async () => {
+    const lean = mk();
+    lean.f.addMessages('chat-a', Array.from({ length: 30 }, (_, i) => ({ role: i % 2 ? 'assistant' : 'user', content: `본문 ${i}` })));
+    const out = await lean.a.messages(U, 'chat-a', 8);
+    assert.deepEqual(out.map(m => m.content), Array.from({ length: 8 }, (_, i) => `본문 ${22 + i}`));
+    assert.deepEqual(lean.f.state.messageReads, [{ tail: 8, light: true }]);
+    const old = mk({ noLean: true });
+    old.f.addMessages('chat-a', Array.from({ length: 30 }, (_, i) => ({ role: 'user', content: `본문 ${i}` })));
+    assert.equal((await old.a.messages(U, 'chat-a', 8)).length, 8);
+    assert.deepEqual(old.f.state.messageReads.at(-1), null, 'then the whole read');
+    await assert.rejects(lean.a.messages(U, 'chat-nope', 8), e => e.status === 404, 'not another user\'s chat');
 });

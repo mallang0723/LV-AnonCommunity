@@ -22,7 +22,7 @@ test('a frame without a user id is refused', async () => {
     assert.match(reply.error, /userId required/);
 });
 
-test('no memory-library route is served any more', async () => {
+test('no memory-library screen route is served; the one the original read answers 404 without the Memory Library extension', async () => {
     const { f } = await boot();
     for (const [m, p] of [['GET', 'memory-module/status'], ['GET', 'memory-module/chats/chat-a'], ['GET', 'anon-memory/chats/chat-a'], ['POST', 'memory-module/settings']]) {
         const r = await f.rpc(m, p, {});
@@ -60,4 +60,16 @@ test('generate/raw abort: the pending call ends as aborted', async () => {
     const a = await f.rpc('POST', 'generate/raw/abort', { runId: 'r9' });
     assert.equal(a.data.aborted, true);
     assert.equal((await p).data.aborted, true);
+});
+
+test('GET memory-module/chats/:id (the original\'s 기억 서재 참고) is answered by the Memory Library over the rpcPool, for the asking user', async () => {
+    const { f } = await boot();
+    let seen = null;
+    f.rpcPool.peers.set('anon_memory_lv.rendered', req => { seen = req; return { v: 1, nonce: req.nonce, userId: req.userId, chatId: req.chatId, state: 'ok', enabled: true, rendered: '[지난 이야기 흐름]\nC1' }; });
+    const r = await f.rpc('GET', 'memory-module/chats/chat-a');
+    assert.equal(r.ok, true);
+    assert.deepEqual(r.data, { enabled: true, rendered: '[지난 이야기 흐름]\nC1' });
+    assert.equal(seen.userId, 'u1');
+    assert.equal(seen.chatId, 'chat-a');
+    assert.deepEqual(f.rpcPool.policies.get('mem-req'), { requires: [] });
 });

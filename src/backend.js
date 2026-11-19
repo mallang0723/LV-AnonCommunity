@@ -19,7 +19,7 @@ export function start(api, options = {}) {
     const store = createStore(api, options.store);
     const host = createHostAdapter(api, { log });
     const router = createRouter();
-    const anon = createAnonBackend({ log, store, notify: (userId, msg) => api.sendToFrontend(msg, userId) });
+    const anon = createAnonBackend({ log, store, notify: (userId, msg) => api.sendToFrontend(msg, userId), ...(options.anon || {}) });
     const disposers = [];
 
     /** per-user switches of this extension (today: whether the board material goes into the RP prompt) */
@@ -58,6 +58,17 @@ export function start(api, options = {}) {
             });
         }
     }
+    // the user's message was saved: tell the screen what is being sent (the automatic RP material is recomputed for it, see anon/backend.js)
+    let offSent = null;
+    try {
+        offSent = api.on('MESSAGE_SENT', (payload, userId) => {
+            try {
+                const m = payload?.message;
+                if (!userId || typeof payload?.chatId !== 'string' || !m || m.is_user !== true || payload.inserted) return;
+                anon.sent(userId, payload.chatId, m.id, typeof m.content === 'string' ? m.content : '');
+            } catch (e) { log(`MESSAGE_SENT: ${e?.message || e}`); }
+        });
+    } catch (e) { log(`MESSAGE_SENT: ${e?.message || e}`); }
     wire();
     try { offPerm = api.permissions?.onChanged?.(() => wire()); } catch { /* optional */ }
 
@@ -71,7 +82,7 @@ export function start(api, options = {}) {
     } catch (e) { log(`commands: ${e?.message || e}`); }
 
     return async () => {
-        for (const d of [offInterceptor, offEnded, offPerm, offCommands, ...disposers]) { try { d?.(); } catch { /* ignore */ } }
+        for (const d of [offInterceptor, offEnded, offSent, offPerm, offCommands, ...disposers]) { try { d?.(); } catch { /* ignore */ } }
         try { await store.flush(); } catch { /* ignore */ }
     };
 }

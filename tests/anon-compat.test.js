@@ -14,9 +14,8 @@ writeFileSync(join(dir, 'extension.js'), patchAnon(readFileSync(new URL('../src/
 const here = new URL('./upstream-anon/', import.meta.url).pathname;
 // tests that exercise the original's window.fetch hook for generation requests: replaced by the backend hand-over (rp-material tests)
 const REPLACED = new Map([
-    ['community-v42.cjs', 'asserts the generationGuide added to a window.fetch(/api/generate) body: replaced by tests/rp-material.test.js (+ tests/injector.test.js)'],
-    ['community-v52.cjs', 'tests the 기억 서재 (memory library) reference of the original, which this community-only build removes (the library is its own extension now); tests/dist-frontend.test.js checks that no trace is left in the bundle'],
-    ['community-v48.cjs', 'its POV-isolation checks run, then it reads the same window.fetch(/api/generate) body: POV isolation is covered by tests/rp-material.test.js'],
+    ['community-v42.cjs', 'asserts the generationGuide added to a window.fetch(/api/generate) body: replaced by tests/rp-material-e2e.test.js (same inputs through screen -> backend -> interceptor; also tests/rp-material.test.js, tests/injector.test.js)'],
+    ['community-v48.cjs', 'its POV-isolation checks run, then it reads the same window.fetch(/api/generate) body: POV isolation is covered by tests/rp-material-e2e.test.js ("v48 equivalent")'],
 ]);
 for (const file of readdirSync(here).filter(f => /^community-(v\d+|rp-time-equals)\.cjs$/.test(f)).sort()) {
     test(`upstream ${file} on the patched screen`, { skip: REPLACED.get(file) }, () => {

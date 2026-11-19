@@ -10,11 +10,12 @@ export function fake(opts = {}) {
     const files = new Map();                  // `${user}:${path}` -> string
     const calls = [], sent = [], toasts = [];
     const interceptors = [], macros = new Map(), commands = { list: [], onInvoked: null };
+    const rpc = { synced: new Map(), policies: new Map(), peers: new Map(), reads: [] };
     const handlers = new Map();
     let frontendHandler = null, seq = 0;
     const nextId = p => `${p}-${++seq}`;
     const clone = v => JSON.parse(JSON.stringify(v ?? null));
-    const state = { denied: [...(opts.denied || [])], modelCalls: [], modelCounts: {}, modelDelayMs: 0, modelHang: false, modelFail: null, userRequired: true, quietParamsSeen: [] };
+    const state = { denied: [...(opts.denied || [])], modelCalls: [], modelCounts: {}, modelDelayMs: 0, modelHang: false, modelFail: null, userRequired: true, quietParamsSeen: [], messageReads: [] };
     const need = (perm, user) => {
         if (perm && state.denied.includes(perm)) throw new Error(`PERMISSION_DENIED: ${perm} — ${perm} permission not granted`);
         if (user !== undefined && state.userRequired && !user) throw new Error('userId is required for operator-scoped extensions');
@@ -59,6 +60,16 @@ export function fake(opts = {}) {
             handlers.get(event).add(handler);
             return () => handlers.get(event).delete(handler);
         },
+        // rpcPool like the host's (shared-rpc-pool.service.ts): sync publishes `<our id>.<channel>`; a read of a missing endpoint throws; a peer value may be a function(request) = the other extension's handler
+        rpcPool: opts.noRpcPool ? undefined : {
+            sync(endpoint, value, policy) { rpc.synced.set(endpoint, clone(value)); rpc.policies.set(endpoint, clone(policy)); return `anon_community_lv.${endpoint}`; },
+            read: async endpoint => {
+                rpc.reads.push(endpoint);
+                if (!rpc.peers.has(endpoint)) throw new Error(`Shared RPC endpoint "${endpoint}" is not registered`);
+                const v = rpc.peers.get(endpoint);
+                return clone(typeof v === 'function' ? await v(clone(rpc.synced.get('mem-req'))) : v);
+            },
+        },
         registerInterceptor(handler, priority) {
             if (state.denied.includes('interceptor')) return () => {};
             interceptors.splice(0, interceptors.length);   // a second registration replaces the first (worker-host.ts:3052)
@@ -76,7 +87,13 @@ export function fake(opts = {}) {
             getMemories: async (id, o) => { need('chats', o?.userId); return { chunks: [{ content: '예전에 빵집에서 있었던 일', score: 0.9 }], formatted: '', count: 1, enabled: true }; },
         },
         chat: {
-            getMessages: async id => { need('chat_mutation'); return clone(messages.get(id) || []); },
+            getMessages: async (id, o) => {
+                need('chat_mutation');
+                state.messageReads.push(o ? { ...o } : null);
+                if (o && opts.noLean) throw new Error('chat.getMessages options need host capability chat-lean-messages-v1');
+                const all = messages.get(id) || [];
+                return clone(o?.tail ? all.slice(-o.tail) : all);
+            },
         },
         characters: { get: async (id, user) => { need('characters', user); return characters.has(id) ? clone(characters.get(id)) : null; }, list: async o => { need('characters', o?.userId); return page([...characters.values()], o); } },
         personas: {
@@ -125,7 +142,7 @@ export function fake(opts = {}) {
     };
     const f = {
         api, state, files, calls, sent, interceptors, macros, commands, chats, characters, personas, books, entries, messages, connections, handlers,
-        frontendHandler: null, model: null, toasts,
+        frontendHandler: null, model: null, toasts, rpcPool: rpc,
         emit,
         /** Appends messages [{role, name, content, hidden?, personaId?}] to a chat, numbering them like the host (index_in_chat). */
         addMessages(chatId, list) {

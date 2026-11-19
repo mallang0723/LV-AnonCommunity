@@ -12,7 +12,7 @@ const SRC = patchAnon(readFileSync(new URL('../src/anon/vendor/extension.orig.js
 function load({ messages = [] } = {}) {
     const pushes = [];
     let usedCb = null;
-    const LV = { activeChatId: () => 'room', mountHost() {}, onChat: () => () => {}, setRpMaterial: async (chatId, m) => { pushes.push({ chatId, ...m }); }, onRpMaterialUsed: fn => { usedCb = fn; return () => {}; }, css: '' };
+    const LV = { activeChatId: () => 'room', mountHost() {}, onChat: () => () => {}, setRpMaterial: async (chatId, m) => { pushes.push({ chatId, ...m }); }, onRpMaterialUsed: fn => { usedCb = fn; return () => {}; }, onUserMessage: () => () => {}, css: '' };
     const box = {
         console, URL, Request, Response, AbortController,
         document: { readyState: 'loading', addEventListener() {}, getElementById: () => null },

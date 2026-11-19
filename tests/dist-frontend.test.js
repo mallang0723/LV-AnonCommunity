@@ -7,10 +7,14 @@ import { readFileSync, existsSync } from 'node:fs';
 const file = new URL('../dist/frontend.js', import.meta.url);
 const src = existsSync(file) ? readFileSync(file, 'utf8') : '';
 
-test('dist/frontend.js exists, carries the anon screen and no memory library', () => {
+test('dist/frontend.js exists, carries the anon screen with the original 기억 서재 참고 (the library itself is a separate extension)', () => {
     assert.ok(src.length > 200_000, `dist/frontend.js is ${src.length} bytes (run npm run build)`);
     assert.ok(src.includes('mountAnon'));
-    for (const re of [/mountMemory/, /memory-module/, /anon-memory/, /anon_memory/, /memory_ledger/, /memoryRead/, /readMemoryReferences/, /기억 서재/, /memory-module-library/]) assert.ok(!re.test(src), `frontend bundle still has ${re}`);
+    // restored in 1.0.2-lv.1: the original's reference (chip, switch, read, three prompt spots) is in the bundle ...
+    for (const re of [/memoryRead/, /readMemoryReferences/, /memoryStatusHtml/, /기억 서재 참고/, /memory-module\/chats\//, /\[현재 RP의 장기 기억/]) assert.ok(re.test(src), `frontend bundle lost ${re}`);
+    assert.equal([...src.matchAll(/readMemoryReferences\(chatId,/g)].length >= 3, true, 'three prompt call sites');
+    // ... but nothing of the library itself: its screens, macro and extension id stay in the other extension
+    for (const re of [/mountMemory/, /anon-memory/, /anon_memory/, /memory_ledger/, /memory-module-library/]) assert.ok(!re.test(src), `frontend bundle has the library itself: ${re}`);
 });
 
 test('every randomUUID use is guarded (0 bare crypto.randomUUID() calls)', () => {

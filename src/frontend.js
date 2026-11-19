@@ -12,6 +12,7 @@ export function setup(ctx, opts = {}) {
     const hosts = new Set();
     const chatListeners = new Set();
     const usedListeners = new Set();
+    const sentListeners = new Set();
     let alive = true;
     const guard = createOverlayGuard({ doc, win });
     const anonGuard = guard.register({ label: '익명 커뮤니티 닫기', close: () => anon?.close() });
@@ -25,7 +26,10 @@ export function setup(ctx, opts = {}) {
     const offs = [];
     for (const ev of ['CHAT_SWITCHED', 'CHAT_CHANGED']) { try { const off = ctx.events?.on?.(ev, fireChat); if (typeof off === 'function') offs.push(off); } catch { /* optional */ } }
     try { const off = ctx.state?.subscribe?.('chat.active', fireChat); if (typeof off === 'function') offs.push(off); } catch { /* optional */ }
-    offs.push(link.onEvent(msg => { if (msg.event === 'rp-material-used') for (const fn of [...usedListeners]) { try { fn(msg); } catch { /* ignore */ } } }));
+    offs.push(link.onEvent(msg => {
+        if (msg.event === 'rp-material-used') for (const fn of [...usedListeners]) { try { fn(msg); } catch { /* ignore */ } }
+        if (msg.event === 'user-message') for (const fn of [...sentListeners]) { try { fn(msg); } catch { /* ignore */ } }
+    }));
 
     const mountHost = el => { hosts.add(el); (doc.body || doc.documentElement).append(el); };
 
@@ -38,6 +42,7 @@ export function setup(ctx, opts = {}) {
         onOpen: open => anonGuard.sync(open),
         onChat: fn => { chatListeners.add(fn); return () => chatListeners.delete(fn); },
         onRpMaterialUsed: fn => { usedListeners.add(fn); return () => usedListeners.delete(fn); },
+        onUserMessage: fn => { sentListeners.add(fn); return () => sentListeners.delete(fn); },
         setRpMaterial: async (chatId, material) => { try { await link.call('POST', 'anon/rp-material', { chatId, ...material }); } catch { /* backend busy: the next push repeats it */ } },
     };
     let anon = null;
