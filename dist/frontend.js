@@ -182,6 +182,10 @@ var ANON_OVERRIDES = `/* 익명 커뮤니티 — override sheet appended after t
 @media(max-width:640px){:host .panel{inset:0!important;height:auto!important;max-height:none!important}}
 :host .panel .top{padding-top:env(safe-area-inset-top,0px)}
 :host .panel .top-row{padding-right:max(6px,env(safe-area-inset-right,0px))}
+/* our own switch "떠 있는 커뮤니티 버튼 표시" (src/launcher-switch.js): OFF hides only the floating launcher; the panel and every other entry stay.
+   The second rule is for the no-shadow-DOM fallback (the original rewrites :host to #id there). */
+:host([data-lv-launcher=off]) .launcher{display:none!important}
+acm-community[data-lv-launcher=off] .launcher{display:none!important}
 `;
 
 // src/style.js
@@ -208,7 +212,7 @@ var STYLE = `
 var TITLE_ANON = "익명 커뮤니티";
 var NEED = { generation: "생성(generation)", chats: "채팅(chats)", chat_mutation: "메시지(chat_mutation)", characters: "캐릭터(characters)", personas: "페르소나(personas)", world_books: "월드북(world_books)", interceptor: "게시판 소재 주입(interceptor)", ui_panels: "화면(ui_panels)" };
 var ICON_ANON = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg>';
-function createShell(ctx, { link, getChatId, openAnon, doc = globalThis.document }) {
+function createShell(ctx, { link, getChatId, openAnon, setLauncherVisible = () => {}, doc = globalThis.document }) {
   let alive = true;
   const disposers = [];
   const handles = [];
@@ -247,11 +251,15 @@ function createShell(ctx, { link, getChatId, openAnon, doc = globalThis.document
     }
   };
   const note = (e) => toast(String(e?.message || e || "요청을 처리하지 못했습니다."));
+  let launcherEpoch = 0, launcherSaves = 0;
   async function refresh() {
     if (!alive)
       return;
+    const epoch = launcherEpoch;
     info = await safe(() => link.call("GET", "ext/info"), info);
     ext = await safe(() => link.call("GET", "ext/settings"), ext);
+    if (ext && epoch === launcherEpoch && !launcherSaves)
+      setLauncherVisible(ext.showLauncher !== false);
     paint();
   }
   async function saveExt(patch) {
@@ -273,7 +281,16 @@ function createShell(ctx, { link, getChatId, openAnon, doc = globalThis.document
   const warn = () => missing().length ? el("p", { class: "ac-warn", text: `허용되지 않은 권한: ${missing().join(", ")} — 루미버스의 확장 설정에서 허용해 주세요.` }) : null;
   function communityCard() {
     const chatId = getChatId();
-    return el("div", { class: "ac-tab" }, el("div", { class: "ac-card" }, el("h2", { text: TITLE_ANON }), el("p", { text: "지금 보고 있는 채팅(RP)을 참고해 그 세계의 익명 게시판 글·댓글을 만들고, 고른 글을 다음 RP에 소재로 넣을 수 있어요." }), el("p", { class: chatId ? "ac-ok" : "ac-hint", text: chatId ? "지금 열린 채팅의 게시판을 보여 줘요." : "채팅을 열어 두면 그 방의 게시판이 열려요. 지금은 채팅이 열려 있지 않아요." }), el("button", { class: "ac-btn", type: "button", text: "커뮤니티 열기", onclick: () => openAnon() })), warn(), el("div", { class: "ac-card" }, el("h2", { text: "설정" }), switchRow("게시판 소재를 RP에 넣기", ext ? ext.moduleAnon !== false : true, (v) => saveExt({ moduleAnon: v }), "끄면 골라 둔 글이 다음 RP 생성에 붙지 않아요.")));
+    return el("div", { class: "ac-tab" }, el("div", { class: "ac-card" }, el("h2", { text: TITLE_ANON }), el("p", { text: "지금 보고 있는 채팅(RP)을 참고해 그 세계의 익명 게시판 글·댓글을 만들고, 고른 글을 다음 RP에 소재로 넣을 수 있어요." }), el("p", { class: chatId ? "ac-ok" : "ac-hint", text: chatId ? "지금 열린 채팅의 게시판을 보여 줘요." : "채팅을 열어 두면 그 방의 게시판이 열려요. 지금은 채팅이 열려 있지 않아요." }), el("button", { class: "ac-btn", type: "button", text: "커뮤니티 열기", onclick: () => openAnon() })), warn(), el("div", { class: "ac-card" }, el("h2", { text: "설정" }), switchRow("게시판 소재를 RP에 넣기", ext ? ext.moduleAnon !== false : true, (v) => saveExt({ moduleAnon: v }), "끄면 골라 둔 글이 다음 RP 생성에 붙지 않아요."), switchRow("떠 있는 커뮤니티 버튼 표시", ext ? ext.showLauncher !== false : true, (v) => {
+      launcherEpoch++;
+      launcherSaves++;
+      setLauncherVisible(v);
+      saveExt({ showLauncher: v }).finally(() => {
+        launcherSaves--;
+        if (!launcherSaves && ext)
+          setLauncherVisible(ext.showLauncher !== false);
+      });
+    }, "끄면 화면 위에 떠 있는 버튼만 숨겨요. 서랍의 커뮤니티 탭·입력창 Extras·Ctrl+K로는 그대로 열 수 있어요.")));
   }
   function paint() {
     if (!alive)
@@ -5968,6 +5985,35 @@ ${comments(p)}` : ""}`).join(`
   return { open: () => openApp(), close: () => closeApp(), dispose: cleanup, isOpen: () => state.open, refreshMaterial: () => lvSchedulePush(0) };
 }
 
+// src/launcher-switch.js
+var LAUNCHER_ATTR = "data-lv-launcher";
+function createLauncherSwitch() {
+  let visible = true;
+  const hosts = new Set;
+  const apply = (host) => {
+    try {
+      if (visible)
+        host.removeAttribute(LAUNCHER_ATTR);
+      else
+        host.setAttribute(LAUNCHER_ATTR, "off");
+    } catch {}
+  };
+  return {
+    track(host) {
+      hosts.add(host);
+      apply(host);
+    },
+    set(v) {
+      visible = v !== false;
+      for (const h of hosts)
+        apply(h);
+    },
+    get visible() {
+      return visible;
+    }
+  };
+}
+
 // src/frontend.js
 function setup(ctx, opts = {}) {
   const doc = opts.document || globalThis.document;
@@ -6029,8 +6075,10 @@ function setup(ctx, opts = {}) {
         } catch {}
       }
   }));
+  const launcher = createLauncherSwitch();
   const mountHost = (el) => {
     hosts.add(el);
+    launcher.track(el);
     (doc.body || doc.documentElement).append(el);
   };
   const { marinara, runCleanups } = createMarinara(link);
@@ -6073,7 +6121,7 @@ function setup(ctx, opts = {}) {
     return a?.open();
   };
   let shell = null;
-  shell = createShell(ctx, { link, getChatId, openAnon, doc });
+  shell = createShell(ctx, { link, getChatId, openAnon, setLauncherVisible: launcher.set, doc });
   mountAnonNow();
   return () => {
     alive = false;

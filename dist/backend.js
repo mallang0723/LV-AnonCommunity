@@ -762,7 +762,7 @@ function start(api, options = {}) {
   const disposers = [];
   const settingsOf = async (userId) => {
     const s = await store.getJson(userId, SETTINGS_FILE, {});
-    return { moduleAnon: s?.moduleAnon !== false };
+    return { moduleAnon: s?.moduleAnon !== false, showLauncher: s?.showLauncher !== false };
   };
   registerHostRoutes(router, host, { log });
   anon.registerRoutes(router);
@@ -771,8 +771,10 @@ function start(api, options = {}) {
     const next = await settingsOf(userId);
     if (body && "moduleAnon" in body)
       next.moduleAnon = body.moduleAnon !== false;
+    if (body && "showLauncher" in body)
+      next.showLauncher = body.showLauncher !== false;
     await store.setJson(userId, SETTINGS_FILE, next, { immediate: true });
-    return { settings: { moduleAnon: next.moduleAnon } };
+    return { settings: { moduleAnon: next.moduleAnon, showLauncher: next.showLauncher } };
   });
   router.add("GET", "ext/settings", async ({ userId }) => settingsOf(userId));
   disposers.push(router.attach(api));

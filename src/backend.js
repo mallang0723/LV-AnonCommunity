@@ -22,10 +22,10 @@ export function start(api, options = {}) {
     const anon = createAnonBackend({ log, store, notify: (userId, msg) => api.sendToFrontend(msg, userId), ...(options.anon || {}) });
     const disposers = [];
 
-    /** per-user switches of this extension (today: whether the board material goes into the RP prompt) */
+    /** per-user switches of this extension (whether the board material goes into the RP prompt; whether the floating launcher is shown) */
     const settingsOf = async userId => {
         const s = await store.getJson(userId, SETTINGS_FILE, {});
-        return { moduleAnon: s?.moduleAnon !== false };
+        return { moduleAnon: s?.moduleAnon !== false, showLauncher: s?.showLauncher !== false };
     };
 
     registerHostRoutes(router, host, { log });
@@ -34,8 +34,9 @@ export function start(api, options = {}) {
     router.add('POST', 'ext/settings', async ({ userId, body }) => {
         const next = await settingsOf(userId);
         if (body && 'moduleAnon' in body) next.moduleAnon = body.moduleAnon !== false;
+        if (body && 'showLauncher' in body) next.showLauncher = body.showLauncher !== false;
         await store.setJson(userId, SETTINGS_FILE, next, { immediate: true });
-        return { settings: { moduleAnon: next.moduleAnon } };
+        return { settings: { moduleAnon: next.moduleAnon, showLauncher: next.showLauncher } };
     });
     router.add('GET', 'ext/settings', async ({ userId }) => settingsOf(userId));
     disposers.push(router.attach(api));

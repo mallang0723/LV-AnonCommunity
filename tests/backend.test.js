@@ -68,9 +68,20 @@ test('ext/info lists exactly the manifest permissions; ext/settings: the board s
     const manifest = JSON.parse(readFileSync(new URL('../spindle.json', import.meta.url), 'utf8'));
     assert.deepEqual([...manifest.permissions].sort(), [...PERMISSIONS].sort());
     const r = await f.rpc('POST', 'ext/settings', { moduleAnon: false, junk: 1, moduleMemory: false });
-    assert.deepEqual(r.data.settings, { moduleAnon: false });
-    assert.deepEqual((await f.rpc('GET', 'ext/settings')).data, { moduleAnon: false });
-    assert.deepEqual((await f.rpc('GET', 'ext/settings', undefined, 'u2')).data, { moduleAnon: true }, 'per user');
+    assert.deepEqual(r.data.settings, { moduleAnon: false, showLauncher: true });
+    assert.deepEqual((await f.rpc('GET', 'ext/settings')).data, { moduleAnon: false, showLauncher: true });
+    assert.deepEqual((await f.rpc('GET', 'ext/settings', undefined, 'u2')).data, { moduleAnon: true, showLauncher: true }, 'per user');
+});
+
+test('ext/settings: the floating-launcher switch defaults ON, saves per user, only a real false turns it off, the board switch is untouched', async () => {
+    const { f } = boot();
+    assert.deepEqual((await f.rpc('GET', 'ext/settings')).data, { moduleAnon: true, showLauncher: true });
+    assert.deepEqual((await f.rpc('POST', 'ext/settings', { showLauncher: false })).data.settings, { moduleAnon: true, showLauncher: false });
+    assert.deepEqual((await f.rpc('GET', 'ext/settings')).data, { moduleAnon: true, showLauncher: false });
+    assert.equal((await f.rpc('GET', 'ext/settings', undefined, 'u2')).data.showLauncher, true, 'per user');
+    // a board-switch save does not reset it
+    assert.deepEqual((await f.rpc('POST', 'ext/settings', { moduleAnon: false })).data.settings, { moduleAnon: false, showLauncher: false });
+    assert.equal((await f.rpc('POST', 'ext/settings', { showLauncher: true })).data.settings.showLauncher, true);
 });
 
 test('the switch really keeps the material out of the prompt', async () => {

@@ -191,6 +191,30 @@ try {
             await sleep(600);
         });
 
+        if (parts.includes('drawer')) await step('drawer: "떠 있는 커뮤니티 버튼 표시" hides/restores the floating launcher at once, other entries still open, the choice survives a remount', async () => {
+            const shown = () => page.evaluate(() => { const l = document.querySelector('#acm-root-v2')?.shadowRoot?.querySelector('.launcher'); if (!l) return null; const r = l.getBoundingClientRect(); return getComputedStyle(l).display !== 'none' && r.width > 0 && r.height > 0; });
+            const sw = () => page.evaluate(() => [...qa.drawerRoot('community').querySelectorAll('input[type=checkbox]')][1].click());
+            await page.evaluate(() => qa.openTab('community'));
+            await sleep(200);
+            if ((await shown()) !== true) throw Error('launcher should be visible by default');
+            await sw(); await sleep(50);
+            if ((await shown()) !== false) throw Error('launcher still visible right after switching off');
+            await page.evaluate(() => { document.getElementById('extras-btn').click(); });
+            await sleep(100);
+            await page.evaluate(() => qa.clickAction('community-open'));
+            await page.waitForFunction(() => { const p = document.querySelector('#acm-root-v2')?.shadowRoot?.querySelector('.panel'); return p && !p.hidden; }, null, { timeout: 8000 });
+            if ((await shown()) !== false) throw Error('launcher came back while the panel was open');
+            await click('anon', '[data-act="close-app"]', 'close');
+            await sleep(300);
+            if ((await shown()) !== false) throw Error('launcher came back after closing the panel');
+            await page.evaluate(() => qa.remount()); await sleep(900);
+            if ((await shown()) !== false) throw Error('the choice was not kept after a remount');
+            await page.evaluate(() => qa.openTab('community')); await sleep(300);
+            await sw(); await sleep(50);
+            if ((await shown()) !== true) throw Error('launcher did not come back when switched on');
+            await sleep(500);
+        });
+
         // ----- Ctrl+K -> backend -> frontend -----
         if (parts.includes('anon')) await step('Ctrl+K command opens the anon screen', async () => {
             await page.evaluate(async () => { await fetch('./__cmd?id=open-community&chat=chat-a'); });

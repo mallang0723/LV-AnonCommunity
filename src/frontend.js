@@ -4,6 +4,7 @@ import { createShell } from './shell.js';
 import { createOverlayGuard } from './overlay-guard.js';
 import { mountAnon } from './anon/ui.generated.js';
 import { ANON_OVERRIDES } from './style.js';
+import { createLauncherSwitch } from './launcher-switch.js';
 
 export function setup(ctx, opts = {}) {
     const doc = opts.document || globalThis.document;
@@ -31,7 +32,8 @@ export function setup(ctx, opts = {}) {
         if (msg.event === 'user-message') for (const fn of [...sentListeners]) { try { fn(msg); } catch { /* ignore */ } }
     }));
 
-    const mountHost = el => { hosts.add(el); (doc.body || doc.documentElement).append(el); };
+    const launcher = createLauncherSwitch();
+    const mountHost = el => { hosts.add(el); launcher.track(el); (doc.body || doc.documentElement).append(el); };
 
     // ---- anon community: mounted at start (the pinned posts must reach the backend even before the panel is opened) ----
     const { marinara, runCleanups } = createMarinara(link);
@@ -51,7 +53,7 @@ export function setup(ctx, opts = {}) {
     const openAnon = () => { const a = mountAnonNow(); return a?.open(); };
 
     let shell = null;
-    shell = createShell(ctx, { link, getChatId, openAnon, doc });
+    shell = createShell(ctx, { link, getChatId, openAnon, setLauncherVisible: launcher.set, doc });
     mountAnonNow();
 
     return () => {

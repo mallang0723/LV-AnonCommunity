@@ -1,5 +1,10 @@
 # 변경 내역
 
+## 1.0.4-lv.1 (떠 있는 커뮤니티 버튼 끄기 옵션)
+- **「떠 있는 커뮤니티 버튼 표시」 스위치 추가**(우리 쪽 서랍 탭의 「설정」 카드, 기본 켬). 끄면 떠 있는 버튼만 숨기고 서랍 탭·입력창 Extras·Ctrl+K는 그대로 열립니다. 새로고침 없이 바로 적용되고, 확장 저장소(`ext/settings.showLauncher`, 사용자별)에 저장돼 기기를 옮겨도 따라옵니다.
+- 원본 파일·패치 앵커는 그대로입니다(앵커 추가 0). 끄면 화면의 호스트 요소에 `data-lv-launcher="off"`만 달고, 우리 덧씌움 CSS(`overrides.anon.css`)가 `.launcher`만 숨깁니다. 켬(기본)은 속성이 없어 이전과 같습니다.
+- 시험: `tests/launcher-switch.test.js` 5개 + `tests/backend.test.js` 1개 추가, 브라우저 QA(`npm run qa:insecure`)에 켜기/끄기/다른 진입/재장착 유지 단계 추가(Firefox·Chromium, 360px 폰 폭, http 비보안 출처).
+
 ## 1.0.3-lv.1 (리뷰어 검수 조건 반영, 관리자 결정 11-19 "권장대로")
 - **다시 생성·스와이프·이어쓰기에도 고른 원문 첨부**(원작 2911·2917행): 자동 소재만 빼고 고른 원문(pinned)은 붙입니다. `impersonate`·`quiet`은 원작처럼 통째로 건너뜁니다. 고른 원문만 붙인 생성은 소재를 소비하지 않습니다.
 - **떠 있는 「커뮤니티」 버튼 복원**: 원본의 버튼·CSS·끌어서 옮기기·위치 기억(`marinara.anonCommunity.launcherPos.v1`)을 그대로 실었습니다(패치 앵커 `launcher button` 제거). 서랍 탭·Extras·Ctrl+K 진입도 그대로입니다.

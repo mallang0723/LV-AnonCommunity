@@ -13,7 +13,7 @@ export const TITLE_ANON = '익명 커뮤니티';
 const NEED = { generation: '생성(generation)', chats: '채팅(chats)', chat_mutation: '메시지(chat_mutation)', characters: '캐릭터(characters)', personas: '페르소나(personas)', world_books: '월드북(world_books)', interceptor: '게시판 소재 주입(interceptor)', ui_panels: '화면(ui_panels)' };
 const ICON_ANON = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg>';
 
-export function createShell(ctx, { link, getChatId, openAnon, doc = globalThis.document }) {
+export function createShell(ctx, { link, getChatId, openAnon, setLauncherVisible = () => {}, doc = globalThis.document }) {
     let alive = true;
     const disposers = [];
     const handles = [];
@@ -35,10 +35,15 @@ export function createShell(ctx, { link, getChatId, openAnon, doc = globalThis.d
     const note = e => toast(String(e?.message || e || '요청을 처리하지 못했습니다.'));
 
     // ---------- data ----------
+    // the floating-button switch is applied on the click itself; a settings read that started before the click (or while its save
+    // is still in flight) must not put the old value back
+    let launcherEpoch = 0, launcherSaves = 0;
     async function refresh() {
         if (!alive) return;
+        const epoch = launcherEpoch;
         info = await safe(() => link.call('GET', 'ext/info'), info);
         ext = await safe(() => link.call('GET', 'ext/settings'), ext);
+        if (ext && epoch === launcherEpoch && !launcherSaves) setLauncherVisible(ext.showLauncher !== false);
         paint();
     }
     async function saveExt(patch) {
@@ -64,7 +69,8 @@ export function createShell(ctx, { link, getChatId, openAnon, doc = globalThis.d
             warn(),
             el('div', { class: 'ac-card' },
                 el('h2', { text: '설정' }),
-                switchRow('게시판 소재를 RP에 넣기', ext ? ext.moduleAnon !== false : true, v => saveExt({ moduleAnon: v }), '끄면 골라 둔 글이 다음 RP 생성에 붙지 않아요.')));
+                switchRow('게시판 소재를 RP에 넣기', ext ? ext.moduleAnon !== false : true, v => saveExt({ moduleAnon: v }), '끄면 골라 둔 글이 다음 RP 생성에 붙지 않아요.'),
+                switchRow('떠 있는 커뮤니티 버튼 표시', ext ? ext.showLauncher !== false : true, v => { launcherEpoch++; launcherSaves++; setLauncherVisible(v); void saveExt({ showLauncher: v }).finally(() => { launcherSaves--; if (!launcherSaves && ext) setLauncherVisible(ext.showLauncher !== false); }); }, '끄면 화면 위에 떠 있는 버튼만 숨겨요. 서랍의 커뮤니티 탭·입력창 Extras·Ctrl+K로는 그대로 열 수 있어요.')));
     }
     function paint() {
         if (!alive) return;

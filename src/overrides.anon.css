@@ -26,3 +26,7 @@
 @media(max-width:640px){:host .panel{inset:0!important;height:auto!important;max-height:none!important}}
 :host .panel .top{padding-top:env(safe-area-inset-top,0px)}
 :host .panel .top-row{padding-right:max(6px,env(safe-area-inset-right,0px))}
+/* our own switch "떠 있는 커뮤니티 버튼 표시" (src/launcher-switch.js): OFF hides only the floating launcher; the panel and every other entry stay.
+   The second rule is for the no-shadow-DOM fallback (the original rewrites :host to #id there). */
+:host([data-lv-launcher=off]) .launcher{display:none!important}
+acm-community[data-lv-launcher=off] .launcher{display:none!important}
