@@ -91,8 +91,6 @@ export function patchAnon(source, { vm = false } = {}) {
     s = replaceAnchor(s, 'const v = localStorage.getItem("marinara-active-chat-id");', 'const v = LV.activeChatId();', { name: 'active chat id' });
     // the panel is attached where the shell says (document.body for the overlay), see src/frontend.js
     s = replaceAnchor(s, '    document.body.append(host);\n    registerCleanup(() => host.remove());', '    LV.mountHost(host);\n    registerCleanup(() => host.remove());', { name: 'mount host' });
-    // no floating launcher: the drawer tab, the input-bar action and Ctrl+K open the panel
-    s = replaceAnchor(s, '<button type="button" class="launcher" data-act="toggle-app" aria-label="익명 커뮤니티 열기" title="끌어서 옮길 수 있어요"><b>커뮤니티</b></button>\n      ', '', { name: 'launcher button' });
     // our override sheet (sizes / tap targets / host theme) comes after the original's CSS, in all three places it is used
     s = replaceAnchor(s, 'sheet.replaceSync(SHADOW_CSS + POV_CSS)', 'sheet.replaceSync(SHADOW_CSS + POV_CSS + LV.css)', { name: 'css adopted' });
     s = replaceAnchor(s, 'st.textContent = SHADOW_CSS + POV_CSS;', 'st.textContent = SHADOW_CSS + POV_CSS + LV.css;', { name: 'css style tag' });

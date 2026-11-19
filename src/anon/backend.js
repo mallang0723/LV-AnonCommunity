@@ -63,7 +63,7 @@ export function createAnonBackend({ log = () => {}, store = null, notify = () =>
     function peek(userId, chatId) {
         const m = pending.get(key(userId, chatId));
         if (!m) return null;
-        return { text: [m.pinned, m.auto].filter(Boolean).join('\n\n'), ids: m.ids, used: m.used, pinned: !!m.pinned };
+        return { text: [m.pinned, m.auto].filter(Boolean).join('\n\n'), ids: m.ids, used: m.used, pinned: !!m.pinned, pinnedText: m.pinned };
     }
     const markUsed = (userId, chatId) => { const m = pending.get(key(userId, chatId)); if (m) m.used = true; };
     /** After a normal reply: a slot that was inserted is spent (the automatic part), or kept for the next try when the reply failed. */

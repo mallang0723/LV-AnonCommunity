@@ -29,14 +29,53 @@ test('board material: one system message right before the chat history on a norm
     assert.equal(e.anon.peek(U, 'chat-a').used, true);
 });
 
-test('board material: not on regenerate / swipe / quiet / impersonate / continue', async () => {
-    for (const generationType of ['regenerate', 'swipe', 'quiet', 'impersonate', 'continue']) {
+test('board material: impersonate / quiet are untouched entirely (original: impersonate skips everything)', async () => {
+    for (const generationType of ['quiet', 'impersonate']) {
         const e = await ready({ n: 9 });
-        e.anon.set(U, 'chat-a', { text: '[게시판 소재] x', ids: ['p1'] });
+        e.anon.set(U, 'chat-a', { pinned: '[게시판 소재 — 고른 원문] P', auto: '[게시판 소재 — 자동] A', ids: ['p1'] });
         const out = await e.f.intercept(e.prompt(), { generationType, excludeMessageId: e.f.messages.get('chat-a').at(-1).id });
         assert.ok(!out.messages.some(m => String(m.content).startsWith('[게시판 소재')), generationType);
         assert.equal(e.anon.peek(U, 'chat-a').used, false, generationType);
     }
+});
+
+test('board material: regenerate / swipe / continue attach the picked (pinned) source only, drop the automatic one, spend nothing (original ~2911/2917)', async () => {
+    for (const generationType of ['regenerate', 'swipe', 'continue']) {
+        const e = await ready({ n: 9 });
+        e.anon.set(U, 'chat-a', { pinned: '[게시판 소재 — 고른 원문] P', auto: '[게시판 소재 — 자동] A', ids: ['p1'] });
+        const out = await e.f.intercept(e.prompt(), { generationType, excludeMessageId: e.f.messages.get('chat-a').at(-1).id });
+        const h = out.messages.findIndex(m => m.__isChatHistory);
+        assert.equal(out.messages[h - 1].content, '[게시판 소재 — 고른 원문] P', generationType);
+        assert.ok(!out.messages.some(m => String(m.content).includes('자동')), generationType);
+        assert.deepEqual(out.breakdown.map(b => b.name), ['게시판 소재'], generationType);
+        assert.equal(e.anon.peek(U, 'chat-a').used, false, `${generationType}: not marked used`);
+        assert.equal(e.anon.peek(U, 'chat-a').pinnedText, '[게시판 소재 — 고른 원문] P');
+        assert.equal(e.anon.afterReply(U, 'chat-a', {}), false, `${generationType}: nothing spent`);
+        assert.equal(e.anon.peek(U, 'chat-a').auto === undefined, true);
+        // a second regenerate still gets the pinned source, and still never waits for a screen answer
+        const again = await e.f.intercept(e.prompt(), { generationType });
+        assert.ok(again.messages.some(m => m.content === '[게시판 소재 — 고른 원문] P'), generationType);
+    }
+});
+
+test('board material: regenerate / swipe / continue with only automatic material (nothing picked): untouched ("미전송: 선택한 원문이 없고 …")', async () => {
+    for (const generationType of ['regenerate', 'swipe', 'continue']) {
+        const e = await ready({ n: 9 });
+        e.anon.set(U, 'chat-a', { auto: '[게시판 소재 — 자동] A', ids: ['p1'] });
+        const out = await e.f.intercept(e.prompt(), { generationType });
+        assert.ok(!out.messages.some(m => String(m.content).startsWith('[게시판 소재')), generationType);
+        assert.equal(e.anon.peek(U, 'chat-a').used, false, generationType);
+    }
+});
+
+test('board material: a normal generation after a regenerate still carries pinned + automatic and then spends only the automatic part', async () => {
+    const e = await ready({ n: 9 });
+    e.anon.set(U, 'chat-a', { pinned: 'P', auto: 'A', ids: ['p1'] });
+    await e.f.intercept(e.prompt(), { generationType: 'regenerate' });
+    const out = await e.f.intercept(e.prompt(), { generationType: 'normal' });
+    assert.ok(out.messages.some(m => m.content === 'P\n\nA'));
+    assert.equal(e.anon.afterReply(U, 'chat-a', {}), true);
+    assert.equal(e.anon.peek(U, 'chat-a').text, 'P');
 });
 
 test('board material: spent after a good reply, kept after a failed one', async () => {

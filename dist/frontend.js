@@ -5687,7 +5687,8 @@ ${post.body}${post.img ? `
       host.append(fallbackStyle);
     }
     const tpl = document.createElement("template");
-    tpl.innerHTML = `<section class="panel" role="dialog" aria-label="${APP_NAME}" hidden></section>
+    tpl.innerHTML = `<button type="button" class="launcher" data-act="toggle-app" aria-label="익명 커뮤니티 열기" title="끌어서 옮길 수 있어요"><b>커뮤니티</b></button>
+      <section class="panel" role="dialog" aria-label="${APP_NAME}" hidden></section>
       <input type="file" class="import-input" accept="application/json,.json" hidden>`;
     root.append(tpl.content);
     LV.mountHost(host);

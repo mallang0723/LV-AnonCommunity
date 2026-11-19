@@ -133,7 +133,7 @@ test('manifest requests only permissions older Lumiverse builds know (no embeddi
     assert.deepEqual([...m.permissions].sort(), ['characters', 'chat_mutation', 'chats', 'generation', 'interceptor', 'personas', 'ui_panels', 'world_books']);
     assert.ok(!m.permissions.includes('embeddings'));
     assert.equal(m.identifier, 'anon_community_lv');
-    assert.equal(m.version, '1.0.2-lv.1');
+    assert.equal(m.version, '1.0.3-lv.1');
 });
 
 // ---- 기억 서재 참고: the Memory Library's rendered ledger over the rpcPool (anon_memory_lv.rendered) ----

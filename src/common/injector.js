@@ -18,16 +18,22 @@ export function createInjector({ anon, settingsOf = async () => ({ moduleAnon: t
         try {
             const userId = ctx?.userId, chatId = ctx?.chatId, type = ctx?.generationType;
             if (typeof userId !== 'string' || !userId || typeof chatId !== 'string' || !chatId) return untouched();
-            if (type !== 'normal') return untouched();     // board material goes into live `normal` generations only
+            // original (extension.js ~2905-2918): impersonate / turnGameBots / autonomous skip everything; regenerate / continue (and a swipe, which
+            // Marinara sends as a regenerate) drop only the AUTOMATIC material and still attach the user-picked (pinned) source.
+            // Lumiverse: normal -> pinned + auto; regenerate | swipe | continue -> pinned only; impersonate | quiet (and unknown) -> untouched.
+            const pinnedOnly = type === 'regenerate' || type === 'swipe' || type === 'continue';
+            if (type !== 'normal' && !pinnedOnly) return untouched();
             if ((await settingsOf(userId)).moduleAnon === false) return untouched();
             // the message being sent first (original: parseRpTime(body.userMessage) before the saved ones): the screen recomputes the automatic material for it
-            if (!ctx.isDryRun) await anon?.waitFresh?.(userId, chatId);
-            const material = anon?.peek(userId, chatId);
+            // no new user message on a regenerate / swipe / continue: nothing to wait for
+            if (!pinnedOnly && !ctx.isDryRun) await anon?.waitFresh?.(userId, chatId);
+            const found = anon?.peek(userId, chatId);
+            const material = pinnedOnly ? (found?.pinnedText ? { text: found.pinnedText } : null) : found;
             if (!material?.text || messages.some(m => text(m).includes(material.text.slice(0, 200)))) return untouched();
             const out = messages.map(m => ({ ...m }));
             const at = historyStart(out);
             out.splice(at, 0, { role: 'system', content: material.text });
-            if (!ctx.isDryRun) anon.markUsed(userId, chatId);
+            if (!ctx.isDryRun && !pinnedOnly) anon.markUsed(userId, chatId);   // pinned stays; only the automatic part is ever spent
             log(`interceptor ${type} ${chatId}: ${now() - started} ms (게시판 소재)`);
             return { messages: out, breakdown: [{ messageIndex: at, name: '게시판 소재' }] };
         } catch (error) {

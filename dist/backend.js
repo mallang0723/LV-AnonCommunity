@@ -518,19 +518,21 @@ function createInjector({ anon, settingsOf = async () => ({ moduleAnon: true }),
       const userId = ctx?.userId, chatId = ctx?.chatId, type = ctx?.generationType;
       if (typeof userId !== "string" || !userId || typeof chatId !== "string" || !chatId)
         return untouched();
-      if (type !== "normal")
+      const pinnedOnly = type === "regenerate" || type === "swipe" || type === "continue";
+      if (type !== "normal" && !pinnedOnly)
         return untouched();
       if ((await settingsOf(userId)).moduleAnon === false)
         return untouched();
-      if (!ctx.isDryRun)
+      if (!pinnedOnly && !ctx.isDryRun)
         await anon?.waitFresh?.(userId, chatId);
-      const material = anon?.peek(userId, chatId);
+      const found = anon?.peek(userId, chatId);
+      const material = pinnedOnly ? found?.pinnedText ? { text: found.pinnedText } : null : found;
       if (!material?.text || messages.some((m) => text(m).includes(material.text.slice(0, 200))))
         return untouched();
       const out = messages.map((m) => ({ ...m }));
       const at = historyStart(out);
       out.splice(at, 0, { role: "system", content: material.text });
-      if (!ctx.isDryRun)
+      if (!ctx.isDryRun && !pinnedOnly)
         anon.markUsed(userId, chatId);
       log(`interceptor ${type} ${chatId}: ${now() - started} ms (\uAC8C\uC2DC\uD310 \uC18C\uC7AC)`);
       return { messages: out, breakdown: [{ messageIndex: at, name: "\uAC8C\uC2DC\uD310 \uC18C\uC7AC" }] };
@@ -676,7 +678,7 @@ function createAnonBackend({ log = () => {}, store = null, notify = () => {}, no
       return null;
     return { text: [m.pinned, m.auto].filter(Boolean).join(`
 
-`), ids: m.ids, used: m.used, pinned: !!m.pinned };
+`), ids: m.ids, used: m.used, pinned: !!m.pinned, pinnedText: m.pinned };
   }
   const markUsed = (userId, chatId) => {
     const m = pending.get(key(userId, chatId));
