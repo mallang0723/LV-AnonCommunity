@@ -6,7 +6,7 @@
 import { createHash } from 'node:crypto';
 import { replaceAnchor, replaceRange } from '../patch-util.mjs';
 
-export const ORIGINAL_SHA256 = '3e5c5a232789d87a77e7aa1ed789afa0cece928d74ea3103cf2ab2cc0d2a19e3';
+export const ORIGINAL_SHA256 = 'ca476fe4e61a42a3848fea3e1579133631256667c77cc28307b166d83a06d517';
 
 const MATERIAL = `  // LV: Lumiverse's host cannot be hooked through window.fetch (and the original body field generationGuide does not exist).
   // The material the original would have attached to the next normal generation is computed here with the original's own

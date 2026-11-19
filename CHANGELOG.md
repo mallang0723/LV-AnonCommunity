@@ -1,5 +1,10 @@
 # 변경 내역
 
+## 1.0.1-lv.1 (원작 7984842 = 2.3.58 반영)
+- 원작 2.3.57: RP 시간 연동에 「추가 날짜·시간 형식」 설정(`rpTimeFormat`, 기본/시각 | 날짜) 추가, 영어 월 이름 지원(`09:48 AM | Oct 31, 2026`, `09:49 AM | 2026-10-31`).
+- 원작 2.3.58(PR #1, 0020802 포함): `Date=…|Time=…`, `날짜=… 시간=…` 키=값 상태창의 날짜·시간 인식.
+- 원본 파일은 바이트 그대로 교체(sha256 재고정), 앵커 패치 변경 없음. 원작 시험 `community-v57`·`community-rp-time-equals` 추가(무수정).
+
 ## 1.0.0-lv.1 (익명 커뮤니티 전용, 식별자 `anon_community_lv`)
 - 기억 서재를 분리: https://github.com/mallang0723/marinara-memory-module (`lumiverse` 브랜치). 이 확장에는 `src/memory`, 기억 화면·서랍 탭·Extras·Ctrl+K 항목, `{{memory_ledger}}` 매크로, 기억 인터셉터, `GENERATION_ENDED`·`CHAT_FORKED` 기억 훅, 기억 라우트, 기억 시험·QA, 기억 원본 핀과 LICENSE가 더 이상 없습니다.
 - 익명 원본의 '기억 서재' 참고(칩·설정 스위치·읽기·프롬프트 3곳)를 빌드 패치로 제거. 원본 테스트 v52는 건너뜀.

@@ -3,7 +3,7 @@
 import { readFileSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 export const PINS = {
-    'src/anon/vendor/extension.orig.js': '3e5c5a232789d87a77e7aa1ed789afa0cece928d74ea3103cf2ab2cc0d2a19e3',
+    'src/anon/vendor/extension.orig.js': 'ca476fe4e61a42a3848fea3e1579133631256667c77cc28307b166d83a06d517',
 };
 const sha = f => createHash('sha256').update(readFileSync(f)).digest('hex');
 export function verify(root = '.') {

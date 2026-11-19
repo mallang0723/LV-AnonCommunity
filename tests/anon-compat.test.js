@@ -1,4 +1,4 @@
-// The upstream community-v36..v53 tests, unmodified, run against the PATCHED anon screen (vm form: same `(() => {...})();` shape
+// The upstream community-v36..v57 tests, unmodified, run against the PATCHED anon screen (vm form: same `(() => {...})();` shape
 // as the original so their probes still attach). They read `extension.js` from the working directory; we point it at a temp
 // dir holding the patched file. Which ones are expected to differ because of the patch is listed in tests/anon-compat.md.
 import test from 'node:test';
@@ -18,7 +18,7 @@ const REPLACED = new Map([
     ['community-v52.cjs', 'tests the 기억 서재 (memory library) reference of the original, which this community-only build removes (the library is its own extension now); tests/dist-frontend.test.js checks that no trace is left in the bundle'],
     ['community-v48.cjs', 'its POV-isolation checks run, then it reads the same window.fetch(/api/generate) body: POV isolation is covered by tests/rp-material.test.js'],
 ]);
-for (const file of readdirSync(here).filter(f => /^community-v\d+\.cjs$/.test(f)).sort((a, b) => parseInt(a.slice(11)) - parseInt(b.slice(11)))) {
+for (const file of readdirSync(here).filter(f => /^community-(v\d+|rp-time-equals)\.cjs$/.test(f)).sort()) {
     test(`upstream ${file} on the patched screen`, { skip: REPLACED.get(file) }, () => {
         copyFileSync(join(here, file), join(dir, file));
         const r = spawnSync(process.execPath, [file], { cwd: dir, encoding: 'utf8', timeout: 60000 });

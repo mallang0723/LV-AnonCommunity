@@ -133,5 +133,5 @@ test('manifest requests only permissions older Lumiverse builds know (no embeddi
     assert.deepEqual([...m.permissions].sort(), ['characters', 'chat_mutation', 'chats', 'generation', 'interceptor', 'personas', 'ui_panels', 'world_books']);
     assert.ok(!m.permissions.includes('embeddings'));
     assert.equal(m.identifier, 'anon_community_lv');
-    assert.equal(m.version, '1.0.0-lv.1');
+    assert.equal(m.version, '1.0.1-lv.1');
 });

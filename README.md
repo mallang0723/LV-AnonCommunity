@@ -13,7 +13,7 @@ Marinara 엔진용 **익명 커뮤니티**(tlsiddl)를 **Lumiverse(Spindle) 확�
 
 ## 원작과 라이선스
 
-- 원작자: **tlsiddl** — https://github.com/tlsiddl/marinara-anon-community , 커밋 `af7bf64ccc013ec689bc8f749014d4454e12a05a` (manifest 2.3.56). **그 저장소에는 LICENSE 파일이 없습니다.**
+- 원작자: **tlsiddl** — https://github.com/tlsiddl/marinara-anon-community , 커밋 `7984842c2cd74055285bf6fb7feee98f0b4e2975` (manifest 2.3.58). **그 저장소에는 LICENSE 파일이 없습니다.**
 - **원 공유글 기준 MIT, 개인용 비공개 포팅.** 원작은 공유된 커뮤니티 글에서 MIT로 공유됐고, 이 저장소는 저장소 소유자의 개인용·비공개 이식 승인에 따라 옮겼습니다. 공개 전환·재배포는 별도 결정입니다(**원작자의 게시 허락이 없어 비공개로 둡니다**). 자세한 해시와 사용 파일은 `NOTICE`.
 - 원작 코드는 **고쳐 쓰지 않고** 그대로 둡니다. 익명 원본(`src/anon/vendor/extension.orig.js`)은 SHA-256으로 고정돼 있고(`npm run verify:original`), 화면은 빌드할 때 **앵커가 정확히 한 번 일치하는 패치**로만 바뀝니다(앵커가 0번·2번 이상이면 빌드 실패).
 - Lumiverse·Marinara·원작자와 관계가 없는 비공식 이식입니다.
