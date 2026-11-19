@@ -124,7 +124,7 @@ test('Gap 2: the sent message already saved (Lumiverse saves before it generates
 });
 
 test('Gap 2: the screen never answers: pinned only, never the stale automatic part (original: a failed lookup sends the pinned part)', async () => {
-    const r = await rig({ saved: ['2026-10-21 12:00 빵집 앞.'], anon: { freshWaitMs: 30 }, answer: false });
+    const r = await rig({ saved: ['2026-10-21 12:00 빵집 앞.'], anon: { freshWaitMs: 600 }, answer: false });
     const board = JSON.parse(JSON.stringify(worldBoard));
     board.boards[CHAT].posts.push({ id: 'p9', pov: 'world', title: 'PIN TITLE', body: 'PIN BODY', rpPinned: true, comments: [] });
     r.load(board);
@@ -132,8 +132,9 @@ test('Gap 2: the screen never answers: pinned only, never the stale automatic pa
     assert.equal((await r.f.rpc('GET', `anon/rp-material/${CHAT}`)).data.pending, true);
     const first = await r.send('메시지', { save: true });
     assert.ok(first.text.includes('PIN BODY') && !first.text.includes('AUTO BODY'));
-    // a screen that did not answer is not waited for again until it pushes
-    const t0 = Date.now(); await r.send('또', { save: true }); assert.ok(Date.now() - t0 < 25);
+    // a screen that did not answer is not waited for again until it pushes. Wall-clock check kept loose on purpose: waiting again would
+    // cost the full freshWaitMs (600), so < 300 separates the two cases even on a loaded machine (a fixed 25 ms flaked under CPU load).
+    const t0 = Date.now(); await r.send('또', { save: true }); assert.ok(Date.now() - t0 < 300, `second send took ${Date.now() - t0} ms`);
 });
 
 test('Gap 2: a send in a chat whose screen never pushed does not wait', async () => {
