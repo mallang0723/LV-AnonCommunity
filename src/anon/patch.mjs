@@ -102,6 +102,9 @@ export function patchAnon(source, { vm = false } = {}) {
     s = replaceAnchor(s, 'state.saveError=null;refreshSaveNotice();return true;', 'state.saveError=null;refreshSaveNotice();lvSchedulePush();return true;', { name: 'push after save' });
     // the fetch hook becomes the material hand-over
     s = replaceRange(s, '  function installRpMaterialHook() {', '  function cleanup() {', MATERIAL, 'rp material hook');
+    // 하단 블록 빼고 읽기: the text of the recent turns that goes into the model prompt is the backend's `promptContent` (bottom blocks
+    // stripped) when it sent one; the RP clock above keeps reading the stored `content`
+    s = replaceAnchor(s, 'return `[${i + 1} · ${speaker}] ${cleanText(m.content, 5000)}`;', 'return `[${i + 1} · ${speaker}] ${cleanText(m.promptContent ?? m.content, 5000)}`;', { name: 'prompt text without bottom blocks' });
     // the shell's overlay guard (floating close button, back button) is told whenever the panel is (re)drawn open or closed
     s = replaceAnchor(s, '    panel.hidden = !state.open;\n    if (!state.open) { panel.replaceChildren(); return; }', '    panel.hidden = !state.open;\n    LV.onOpen?.(state.open);\n    if (!state.open) { panel.replaceChildren(); return; }', { name: 'open state hook' });
     // return a handle instead of an immediately-invoked function

@@ -7,6 +7,7 @@ import { createRouter } from './common/router.js';
 import { createInjector } from './common/injector.js';
 import { registerHostRoutes } from './common/host-routes.js';
 import { createAnonBackend } from './anon/backend.js';
+import { cleanList, tagsOf } from './common/hide-blocks.js';
 
 export const PERMISSIONS = ['generation', 'chats', 'chat_mutation', 'characters', 'personas', 'world_books', 'interceptor', 'ui_panels'];
 export const COMMANDS = [
@@ -25,18 +26,22 @@ export function start(api, options = {}) {
     /** per-user switches of this extension (whether the board material goes into the RP prompt; whether the floating launcher is shown) */
     const settingsOf = async userId => {
         const s = await store.getJson(userId, SETTINGS_FILE, {});
-        return { moduleAnon: s?.moduleAnon !== false, showLauncher: s?.showLauncher !== false };
+        const t = tagsOf({ extra: s?.hideExtra, keep: Array.isArray(s?.hideKeep) || typeof s?.hideKeep === 'string' ? s.hideKeep : undefined });
+        return { moduleAnon: s?.moduleAnon !== false, showLauncher: s?.showLauncher !== false, hideBlocks: s?.hideBlocks !== false, hideExtra: t.extra, hideKeep: t.keep };
     };
 
-    registerHostRoutes(router, host, { log });
+    registerHostRoutes(router, host, { log, hideOptions: async userId => { const s = await settingsOf(userId); return s.hideBlocks ? { extra: s.hideExtra, keep: s.hideKeep } : null; } });
     anon.registerRoutes(router);
     router.add('GET', 'ext/info', async ({ userId }) => ({ permissions: Object.fromEntries(PERMISSIONS.map(p => [p, api.permissions?.has ? api.permissions.has(p) : true])), userId: !!userId }));
     router.add('POST', 'ext/settings', async ({ userId, body }) => {
         const next = await settingsOf(userId);
         if (body && 'moduleAnon' in body) next.moduleAnon = body.moduleAnon !== false;
         if (body && 'showLauncher' in body) next.showLauncher = body.showLauncher !== false;
+        if (body && 'hideBlocks' in body) next.hideBlocks = body.hideBlocks !== false;
+        if (body && 'hideExtra' in body) next.hideExtra = cleanList(body.hideExtra);
+        if (body && 'hideKeep' in body) next.hideKeep = cleanList(body.hideKeep);
         await store.setJson(userId, SETTINGS_FILE, next, { immediate: true });
-        return { settings: { moduleAnon: next.moduleAnon, showLauncher: next.showLauncher } };
+        return { settings: { ...next } };
     });
     router.add('GET', 'ext/settings', async ({ userId }) => settingsOf(userId));
     disposers.push(router.attach(api));

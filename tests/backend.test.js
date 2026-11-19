@@ -61,6 +61,7 @@ test('Ctrl+K: the backend only forwards the command (+chat id) to the frontends'
     assert.equal(msg.user, undefined);
 });
 
+const HB = { hideBlocks: true, hideExtra: [], hideKeep: ['meanwhile', 'diary', 'diaries'] };   // 하단 블록 빼고 읽기 defaults (ON)
 test('ext/info lists exactly the manifest permissions; ext/settings: the board switch is saved per user', async () => {
     const { f } = boot();
     const info = (await f.rpc('GET', 'ext/info')).data;
@@ -68,19 +69,19 @@ test('ext/info lists exactly the manifest permissions; ext/settings: the board s
     const manifest = JSON.parse(readFileSync(new URL('../spindle.json', import.meta.url), 'utf8'));
     assert.deepEqual([...manifest.permissions].sort(), [...PERMISSIONS].sort());
     const r = await f.rpc('POST', 'ext/settings', { moduleAnon: false, junk: 1, moduleMemory: false });
-    assert.deepEqual(r.data.settings, { moduleAnon: false, showLauncher: true });
-    assert.deepEqual((await f.rpc('GET', 'ext/settings')).data, { moduleAnon: false, showLauncher: true });
-    assert.deepEqual((await f.rpc('GET', 'ext/settings', undefined, 'u2')).data, { moduleAnon: true, showLauncher: true }, 'per user');
+    assert.deepEqual(r.data.settings, { moduleAnon: false, showLauncher: true, ...HB });
+    assert.deepEqual((await f.rpc('GET', 'ext/settings')).data, { moduleAnon: false, showLauncher: true, ...HB });
+    assert.deepEqual((await f.rpc('GET', 'ext/settings', undefined, 'u2')).data, { moduleAnon: true, showLauncher: true, ...HB }, 'per user');
 });
 
 test('ext/settings: the floating-launcher switch defaults ON, saves per user, only a real false turns it off, the board switch is untouched', async () => {
     const { f } = boot();
-    assert.deepEqual((await f.rpc('GET', 'ext/settings')).data, { moduleAnon: true, showLauncher: true });
-    assert.deepEqual((await f.rpc('POST', 'ext/settings', { showLauncher: false })).data.settings, { moduleAnon: true, showLauncher: false });
-    assert.deepEqual((await f.rpc('GET', 'ext/settings')).data, { moduleAnon: true, showLauncher: false });
+    assert.deepEqual((await f.rpc('GET', 'ext/settings')).data, { moduleAnon: true, showLauncher: true, ...HB });
+    assert.deepEqual((await f.rpc('POST', 'ext/settings', { showLauncher: false })).data.settings, { moduleAnon: true, showLauncher: false, ...HB });
+    assert.deepEqual((await f.rpc('GET', 'ext/settings')).data, { moduleAnon: true, showLauncher: false, ...HB });
     assert.equal((await f.rpc('GET', 'ext/settings', undefined, 'u2')).data.showLauncher, true, 'per user');
     // a board-switch save does not reset it
-    assert.deepEqual((await f.rpc('POST', 'ext/settings', { moduleAnon: false })).data.settings, { moduleAnon: false, showLauncher: false });
+    assert.deepEqual((await f.rpc('POST', 'ext/settings', { moduleAnon: false })).data.settings, { moduleAnon: false, showLauncher: false, ...HB });
     assert.equal((await f.rpc('POST', 'ext/settings', { showLauncher: true })).data.settings.showLauncher, true);
 });
 

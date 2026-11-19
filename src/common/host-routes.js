@@ -1,10 +1,18 @@
 // The Marinara REST surface the anon community screen calls, answered from the host
 // adapter. Paths are the originals' ('connections', 'chats/:id/messages?limit=8', 'generate/raw', ...).
-export function registerHostRoutes(router, host, { log = () => {} } = {}) {
+import { promptText } from './hide-blocks.js';
+export function registerHostRoutes(router, host, { log = () => {}, hideOptions = null } = {}) {
     router.add('GET', 'connections', ({ userId }) => host.connections(userId));
     router.add('GET', 'chats', ({ userId }) => host.chatsList(userId));
     router.add('GET', 'chats/:id', ({ userId, params }) => host.chat(userId, params.id));
-    router.add('GET', 'chats/:id/messages', ({ userId, params, query }) => host.messages(userId, params.id, Number(query.limit) || 50));
+    // 하단 블록 빼고 읽기: `content` stays the stored text (the RP clock reads it); `promptContent` is the text for the model, only present
+    // when the switch is on and something was stripped (the patched screen's recentContext uses it, see anon/patch.mjs)
+    router.add('GET', 'chats/:id/messages', async ({ userId, params, query }) => {
+        const rows = await host.messages(userId, params.id, Number(query.limit) || 50);
+        const opts = hideOptions ? await hideOptions(userId) : null;
+        if (!opts || !Array.isArray(rows)) return rows;
+        return rows.map(m => { const t = promptText(m.content, opts); return t === null ? m : { ...m, promptContent: t }; });
+    });
     router.add('GET', 'characters/:id', ({ userId, params }) => host.character(userId, params.id));
     router.add('GET', 'characters/personas/:id', ({ userId, params }) => host.persona(userId, params.id));
     router.add('GET', 'lorebooks', ({ userId }) => host.lorebooks(userId));

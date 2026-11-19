@@ -56,6 +56,9 @@ export function createShell(ctx, { link, getChatId, openAnon, setLauncherVisible
     const switchRow = (label, checked, onChange, hint) => el('div', { class: 'ac-card-row' },
         el('div', { class: 'ac-row' }, el('label', {}, (() => { const c = el('input', { type: 'checkbox' }); c.checked = checked; c.addEventListener('change', () => onChange(c.checked)); return c; })(), el('span', { text: label }))),
         hint ? el('div', { class: 'ac-hint', text: hint }) : null);
+    const tagField = (label, list, onSave, hint) => el('div', { class: 'ac-card-row' },
+        el('label', { class: 'ac-field' }, el('span', { text: label }), (() => { const c = el('input', { type: 'text', placeholder: '태그 이름, 쉼표로 구분' }); c.value = list.join(', '); c.addEventListener('change', () => onSave(c.value)); return c; })()),
+        hint ? el('div', { class: 'ac-hint', text: hint }) : null);
     const warn = () => (missing().length ? el('p', { class: 'ac-warn', text: `허용되지 않은 권한: ${missing().join(', ')} — 루미버스의 확장 설정에서 허용해 주세요.` }) : null);
 
     function communityCard() {
@@ -70,7 +73,10 @@ export function createShell(ctx, { link, getChatId, openAnon, setLauncherVisible
             el('div', { class: 'ac-card' },
                 el('h2', { text: '설정' }),
                 switchRow('게시판 소재를 RP에 넣기', ext ? ext.moduleAnon !== false : true, v => saveExt({ moduleAnon: v }), '끄면 골라 둔 글이 다음 RP 생성에 붙지 않아요.'),
-                switchRow('떠 있는 커뮤니티 버튼 표시', ext ? ext.showLauncher !== false : true, v => { launcherEpoch++; launcherSaves++; setLauncherVisible(v); void saveExt({ showLauncher: v }).finally(() => { launcherSaves--; if (!launcherSaves && ext) setLauncherVisible(ext.showLauncher !== false); }); }, '끄면 화면 위에 떠 있는 버튼만 숨겨요. 서랍의 커뮤니티 탭·입력창 Extras·Ctrl+K로는 그대로 열 수 있어요.')));
+                switchRow('떠 있는 커뮤니티 버튼 표시', ext ? ext.showLauncher !== false : true, v => { launcherEpoch++; launcherSaves++; setLauncherVisible(v); void saveExt({ showLauncher: v }).finally(() => { launcherSaves--; if (!launcherSaves && ext) setLauncherVisible(ext.showLauncher !== false); }); }, '끄면 화면 위에 떠 있는 버튼만 숨겨요. 서랍의 커뮤니티 탭·입력창 Extras·Ctrl+K로는 그대로 열 수 있어요.'),
+                switchRow('하단 블록 빼고 읽기', ext ? ext.hideBlocks !== false : true, v => saveExt({ hideBlocks: v }), '커뮤니티가 최근 대화를 읽을 때 상태창·트래커처럼 `wi-exclude`가 붙은 하단 블록과 <style>을 빼고 이야기만 모델에 보내요. 막간·일기는 남겨요. 채팅 화면과 저장된 글은 그대로예요.'),
+                tagField('추가로 뺄 태그', ext ? (ext.hideExtra || []) : [], v => saveExt({ hideExtra: v }), '쉼표로 구분 (예: ad-stat, tracker). wi-exclude가 없어도 줄 맨 앞의 이 태그 블록을 뺍니다. 비워 두면 추가로 빼는 태그는 없어요.'),
+                tagField('남길 태그', ext ? (ext.hideKeep || ['meanwhile', 'diary', 'diaries']) : ['meanwhile', 'diary', 'diaries'], v => saveExt({ hideKeep: v }), '쉼표로 구분. wi-exclude가 붙어 있어도 이 태그는 남겨요.')));
     }
     function paint() {
         if (!alive) return;

@@ -550,12 +550,81 @@ function createInjector({ anon, settingsOf = async () => ({ moduleAnon: true }),
   return { handler };
 }
 
+// src/common/hide-blocks.js
+var DEFAULT_KEEP = ["meanwhile", "diary", "diaries"];
+var cleanList = (v) => (Array.isArray(v) ? v : typeof v === "string" ? v.split(",") : []).map((x) => String(x).trim().toLowerCase().replace(/^<|>$/g, "")).filter((x) => /^[a-z][\w.-]*$/.test(x)).filter((x, i, a) => a.indexOf(x) === i).slice(0, 40);
+function tagsOf(raw) {
+  return { extra: cleanList(raw?.extra), keep: raw && Array.isArray(raw.keep) ? cleanList(raw.keep) : DEFAULT_KEEP.slice() };
+}
+var OPEN = /<([A-Za-z][\w.-]*)(:[^\s<>/]+)?((?:\s[^<>]*)?)>/g;
+var atBlockStart = (text, i) => {
+  let j = i - 1;
+  while (j >= 0 && (text[j] === " " || text[j] === "\t"))
+    j--;
+  return j < 0 || text[j] === `
+` || text[j] === "\r" || j === i - 1 && text[j] === ">";
+};
+var escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+function closeOf(text, full, from) {
+  const re = new RegExp(`<(/?)${escRe(full)}(?=[\\s>/])[^<>]*>|</${escRe(full)}\\s*>`, "gi");
+  re.lastIndex = from;
+  let depth = 1, m;
+  while (m = re.exec(text)) {
+    if (m[0].startsWith("</")) {
+      if (--depth === 0)
+        return re.lastIndex;
+    } else if (!m[0].endsWith("/>"))
+      depth++;
+  }
+  return -1;
+}
+function stripHiddenBlocks(text, opts = {}) {
+  if (typeof text !== "string" || !text.includes("<"))
+    return text;
+  const { extra, keep } = tagsOf(opts);
+  let out = "", pos = 0, changed = false;
+  const re = new RegExp(OPEN.source, "g");
+  let m;
+  while (m = re.exec(text)) {
+    const base = m[1].toLowerCase();
+    const wi = /(?:^|\s)wi-exclude(?=[\s=/]|$)/i.test(m[3] || "");
+    const hit = wi && !keep.includes(base) || extra.includes(base) || base === "style";
+    if (!hit || m[0].endsWith("/>") || !atBlockStart(text, m.index))
+      continue;
+    const end = closeOf(text, m[1] + (m[2] || ""), re.lastIndex);
+    if (end < 0)
+      continue;
+    out += text.slice(pos, m.index);
+    pos = end;
+    re.lastIndex = end;
+    changed = true;
+  }
+  if (!changed)
+    return text;
+  return (out + text.slice(pos)).replace(/(?:[ \t]*\r?\n){3,}/g, `
+
+`).trim();
+}
+function promptText(raw, opts) {
+  const stripped = stripHiddenBlocks(raw, opts);
+  return stripped === raw || !String(stripped).trim() ? null : stripped;
+}
+
 // src/common/host-routes.js
-function registerHostRoutes(router, host, { log = () => {} } = {}) {
+function registerHostRoutes(router, host, { log = () => {}, hideOptions = null } = {}) {
   router.add("GET", "connections", ({ userId }) => host.connections(userId));
   router.add("GET", "chats", ({ userId }) => host.chatsList(userId));
   router.add("GET", "chats/:id", ({ userId, params }) => host.chat(userId, params.id));
-  router.add("GET", "chats/:id/messages", ({ userId, params, query }) => host.messages(userId, params.id, Number(query.limit) || 50));
+  router.add("GET", "chats/:id/messages", async ({ userId, params, query }) => {
+    const rows = await host.messages(userId, params.id, Number(query.limit) || 50);
+    const opts = hideOptions ? await hideOptions(userId) : null;
+    if (!opts || !Array.isArray(rows))
+      return rows;
+    return rows.map((m) => {
+      const t = promptText(m.content, opts);
+      return t === null ? m : { ...m, promptContent: t };
+    });
+  });
   router.add("GET", "characters/:id", ({ userId, params }) => host.character(userId, params.id));
   router.add("GET", "characters/personas/:id", ({ userId, params }) => host.persona(userId, params.id));
   router.add("GET", "lorebooks", ({ userId }) => host.lorebooks(userId));
@@ -762,9 +831,13 @@ function start(api, options = {}) {
   const disposers = [];
   const settingsOf = async (userId) => {
     const s = await store.getJson(userId, SETTINGS_FILE, {});
-    return { moduleAnon: s?.moduleAnon !== false, showLauncher: s?.showLauncher !== false };
+    const t = tagsOf({ extra: s?.hideExtra, keep: Array.isArray(s?.hideKeep) || typeof s?.hideKeep === "string" ? s.hideKeep : undefined });
+    return { moduleAnon: s?.moduleAnon !== false, showLauncher: s?.showLauncher !== false, hideBlocks: s?.hideBlocks !== false, hideExtra: t.extra, hideKeep: t.keep };
   };
-  registerHostRoutes(router, host, { log });
+  registerHostRoutes(router, host, { log, hideOptions: async (userId) => {
+    const s = await settingsOf(userId);
+    return s.hideBlocks ? { extra: s.hideExtra, keep: s.hideKeep } : null;
+  } });
   anon.registerRoutes(router);
   router.add("GET", "ext/info", async ({ userId }) => ({ permissions: Object.fromEntries(PERMISSIONS.map((p) => [p, api.permissions?.has ? api.permissions.has(p) : true])), userId: !!userId }));
   router.add("POST", "ext/settings", async ({ userId, body }) => {
@@ -773,8 +846,14 @@ function start(api, options = {}) {
       next.moduleAnon = body.moduleAnon !== false;
     if (body && "showLauncher" in body)
       next.showLauncher = body.showLauncher !== false;
+    if (body && "hideBlocks" in body)
+      next.hideBlocks = body.hideBlocks !== false;
+    if (body && "hideExtra" in body)
+      next.hideExtra = cleanList(body.hideExtra);
+    if (body && "hideKeep" in body)
+      next.hideKeep = cleanList(body.hideKeep);
     await store.setJson(userId, SETTINGS_FILE, next, { immediate: true });
-    return { settings: { moduleAnon: next.moduleAnon, showLauncher: next.showLauncher } };
+    return { settings: { ...next } };
   });
   router.add("GET", "ext/settings", async ({ userId }) => settingsOf(userId));
   disposers.push(router.attach(api));

@@ -278,6 +278,12 @@ function createShell(ctx, { link, getChatId, openAnon, setLauncherVisible = () =
     c.addEventListener("change", () => onChange(c.checked));
     return c;
   })(), el("span", { text: label }))), hint ? el("div", { class: "ac-hint", text: hint }) : null);
+  const tagField = (label, list, onSave, hint) => el("div", { class: "ac-card-row" }, el("label", { class: "ac-field" }, el("span", { text: label }), (() => {
+    const c = el("input", { type: "text", placeholder: "태그 이름, 쉼표로 구분" });
+    c.value = list.join(", ");
+    c.addEventListener("change", () => onSave(c.value));
+    return c;
+  })()), hint ? el("div", { class: "ac-hint", text: hint }) : null);
   const warn = () => missing().length ? el("p", { class: "ac-warn", text: `허용되지 않은 권한: ${missing().join(", ")} — 루미버스의 확장 설정에서 허용해 주세요.` }) : null;
   function communityCard() {
     const chatId = getChatId();
@@ -290,7 +296,7 @@ function createShell(ctx, { link, getChatId, openAnon, setLauncherVisible = () =
         if (!launcherSaves && ext)
           setLauncherVisible(ext.showLauncher !== false);
       });
-    }, "끄면 화면 위에 떠 있는 버튼만 숨겨요. 서랍의 커뮤니티 탭·입력창 Extras·Ctrl+K로는 그대로 열 수 있어요.")));
+    }, "끄면 화면 위에 떠 있는 버튼만 숨겨요. 서랍의 커뮤니티 탭·입력창 Extras·Ctrl+K로는 그대로 열 수 있어요."), switchRow("하단 블록 빼고 읽기", ext ? ext.hideBlocks !== false : true, (v) => saveExt({ hideBlocks: v }), "커뮤니티가 최근 대화를 읽을 때 상태창·트래커처럼 `wi-exclude`가 붙은 하단 블록과 <style>을 빼고 이야기만 모델에 보내요. 막간·일기는 남겨요. 채팅 화면과 저장된 글은 그대로예요."), tagField("추가로 뺄 태그", ext ? ext.hideExtra || [] : [], (v) => saveExt({ hideExtra: v }), "쉼표로 구분 (예: ad-stat, tracker). wi-exclude가 없어도 줄 맨 앞의 이 태그 블록을 뺍니다. 비워 두면 추가로 빼는 태그는 없어요."), tagField("남길 태그", ext ? ext.hideKeep || ["meanwhile", "diary", "diaries"] : ["meanwhile", "diary", "diaries"], (v) => saveExt({ hideKeep: v }), "쉼표로 구분. wi-exclude가 붙어 있어도 이 태그는 남겨요.")));
   }
   function paint() {
     if (!alive)
@@ -2584,7 +2590,7 @@ function mountAnon(marinara, LV) {
       throw new Error("최신 본문에서 롤플 날짜·시간을 찾지 못했어요.");
     const lines = messages.slice(-wanted * 2).map((m, i) => {
       const speaker = cleanLine(m.characterName || m.name || (m.role === "user" ? "User" : m.role === "narrator" ? "Narrator" : "Character"), 60);
-      return `[${i + 1} · ${speaker}] ${cleanText(m.content, 5000)}`;
+      return `[${i + 1} · ${speaker}] ${cleanText(m.promptContent ?? m.content, 5000)}`;
     });
     while (lines.join(`
 
