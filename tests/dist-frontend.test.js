@@ -1,8 +1,7 @@
-// AGENTS 3: the phone opens the app over plain http (not a secure context): no bare crypto.randomUUID / crypto.subtle /
-// navigator.clipboard / navigator.share in what ships. Reads the built dist/frontend.js.
+// Check shipped frontend capabilities, including guarded access blocked by Lumiverse 1.3.0.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync } from 'node:fs';
 
 const file = new URL('../dist/frontend.js', import.meta.url);
 const src = existsSync(file) ? readFileSync(file, 'utf8') : '';
@@ -17,20 +16,36 @@ test('dist/frontend.js exists, carries the anon screen with the original 기억 
     for (const re of [/mountMemory/, /anon-memory/, /anon_memory/, /memory_ledger/, /memory-module-library/]) assert.ok(!re.test(src), `frontend bundle has the library itself: ${re}`);
 });
 
-test('every randomUUID use is guarded (0 bare crypto.randomUUID() calls)', () => {
-    const uses = [...src.matchAll(/randomUUID/g)];
-    assert.ok(uses.length >= 1);
-    let bare = 0;
-    for (const m of uses) {
-        const ctx = src.slice(Math.max(0, m.index - 80), m.index + 60);
-        const guarded = /typeof\s+[\w$.]+\.randomUUID\s*===\s*["']function["']/.test(ctx) || /\?\.randomUUID\?\.\(/.test(ctx) || /randomUUID\s*===\s*["']function["']/.test(ctx);
-        const call = /crypto\.randomUUID\s*\(/.test(src.slice(m.index - 7, m.index + 20));
-        if (!guarded && call) bare++;
-    }
-    assert.equal(bare, 0);
-    // the textual check the QA guide asks for: no crypto.randomUUID() that is not the guarded form
-    const unguarded = src.split('\n').filter(l => /crypto\.randomUUID\(\)/.test(l) && !/typeof|\?\.|=== ["']function["']|if \(/.test(l));
-    assert.deepEqual(unguarded, []);
+// Receiver-independent checks also catch aliases, including aliases of browser globals.
+// Comments are intentionally scanned, as in the host. This conservative check also
+// rejects examples inside strings; the shipped frontend needs none of these forms.
+const blockedUUID = /(?:\?\.|\.)\s*randomUUID\b|(?:\?\.)?\s*\[\s*["'`]randomUUID["'`]\s*\]|\{[^}]*\brandomUUID\b[^}]*\}\s*=/;
+
+test('all dist/frontend*.js bundles reject direct UUID access, even guarded or aliased', () => {
+    const dir = new URL('../dist/', import.meta.url);
+    const files = readdirSync(dir).filter(name => /^frontend.*\.js$/.test(name));
+    assert.ok(files.length > 0, 'run npm run build');
+    for (const name of files) assert.doesNotMatch(readFileSync(new URL(name, dir), 'utf8'), blockedUUID, name);
+});
+
+test('bundle UUID regression check catches host-blocked syntax', () => {
+    for (const source of [
+        'crypto.randomUUID()', 'globalThis.crypto?.randomUUID?.()',
+        'window.crypto["randomUUID"]()', "self.crypto?.['randomUUID']()",
+        'const c = crypto; typeof c.randomUUID === "function"',
+        'const w = window, c = w.crypto; c.randomUUID()',
+        'const {randomUUID: id} = crypto', 'const { randomUUID } = c',
+        'const { "randomUUID": id } = crypto', '// crypto.randomUUID()',
+    ]) assert.match(source, blockedUUID, source);
+    for (const source of ['ctx.uuid.v4()', 'globalThis.crypto.getRandomValues(bytes)']) assert.doesNotMatch(source, blockedUUID);
+});
+
+test('release version agrees across manifests, README and rebuilt bundles', () => {
+    const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
+    const version = JSON.parse(read('package.json')).version;
+    assert.equal(version, '1.0.5-lv.2-v1');
+    assert.equal(JSON.parse(read('spindle.json')).version, version);
+    for (const file of ['README.md', 'dist/frontend.js', 'dist/backend.js']) assert.ok(read(file).includes(version), file);
 });
 
 test('no crypto.subtle, navigator.clipboard, navigator.share, execCommand copy in the shipped frontend', () => {

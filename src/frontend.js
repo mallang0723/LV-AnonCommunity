@@ -1,5 +1,6 @@
 // 익명 커뮤니티 (Lumiverse) — frontend entry: wires the link to the backend, the original screen and the shell.
 import { createLink, createMarinara } from './shim/marinara.js';
+import { newId } from './shim/uuid.js';
 import { createShell } from './shell.js';
 import { createOverlayGuard } from './overlay-guard.js';
 import { mountAnon } from './anon/ui.generated.js';
@@ -38,6 +39,7 @@ export function setup(ctx, opts = {}) {
     // ---- anon community: mounted at start (the pinned posts must reach the backend even before the panel is opened) ----
     const { marinara, runCleanups } = createMarinara(link);
     const anonLV = {
+        newId: () => newId(ctx),
         css: ANON_OVERRIDES,
         activeChatId: getChatId,
         mountHost,

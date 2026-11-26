@@ -1,5 +1,9 @@
 # 변경 내역
 
+## 1.0.5-lv.2-v1 (Lumiverse 1.3.0 UUID 호환)
+- 프런트엔드 UUID 생성을 단일 헬퍼로 통합했습니다. 호스트 UUID API를 우선 사용하고, 1.2.5와 HTTP/LAN에서는 Web Crypto 난수로 RFC4122 v4를 생성합니다.
+- 원본 화면의 ID 생성은 빌드 앵커 1개로 교체하며 원본 파일은 그대로 유지합니다. 배포 번들의 금지 UUID 접근 회귀 검사와 헬퍼·호스트 전달 시험을 추가했습니다.
+
 ## 1.0.5-lv.1 (하단 블록 빼고 읽기)
 - **「하단 블록 빼고 읽기」 추가**(서랍 탭 「설정」 카드, 기본 켬): 커뮤니티가 최근 RP 턴을 읽어 글·댓글을 만들 때(원작 「최근 N턴을 읽고…」 맥락) 상태창·트래커처럼 `wi-exclude`가 붙은 하단 블록과 `<style>`을 빼고 모델에 보냅니다. 막간(meanwhile)·일기(diary, diaries)는 남깁니다. 기억 서재의 `stripHiddenBlocks`(lv-memory-library 97a137f)를 옮겨 왔습니다.
 - 「추가로 뺄 태그」(기본 비움)와 「남길 태그」(기본 `meanwhile, diary, diaries`)도 같은 카드에 있고, 확장 저장소(`ext/settings`의 `hideBlocks`·`hideExtra`·`hideKeep`, 사용자별)에 저장됩니다.

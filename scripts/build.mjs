@@ -16,9 +16,13 @@ writeFileSync(new URL('../src/anon/ui.generated.js', import.meta.url), GENERATED
 writeFileSync(new URL('../src/styles.generated.js', import.meta.url), GENERATED + `export const ANON_OVERRIDES = ${JSON.stringify(read('src/overrides.anon.css'))};\n`);
 
 const bun = process.env.BUN_BIN || 'bun';
+const { version } = JSON.parse(read('package.json'));
+if (version !== JSON.parse(read('spindle.json')).version) throw Error('package and manifest versions differ');
 mkdirSync('dist', { recursive: true });
 for (const [entry, target] of [['backend', 'bun'], ['frontend', 'browser']]) {
     const p = spawnSync(bun, ['build', `src/${entry}.ts`, '--outfile', `dist/${entry}.js`, '--target', target, '--format', 'esm'], { stdio: 'inherit' });
     if (p.error || p.status !== 0) throw p.error || Error(`Bun build failed: status=${p.status} signal=${p.signal}`);
+    const output = `dist/${entry}.js`;
+    writeFileSync(output, `// anon_community_lv ${version}\n` + readFileSync(output, 'utf8'));
 }
 console.log(JSON.stringify({ ok: true, artifacts: ['dist/backend.js', 'dist/frontend.js'] }));

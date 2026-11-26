@@ -85,8 +85,10 @@ export function patchAnon(source, { vm = false } = {}) {
     const sha = createHash('sha256').update(source).digest('hex');
     if (sha !== ORIGINAL_SHA256) throw new Error(`anon original changed: sha256 ${sha} != pinned ${ORIGINAL_SHA256}`);
     let s = source;
+    // Keep every original ID prefix, routing generation through the captured host context.
+    s = replaceAnchor(s, "  const uid = (p = \"x\") => `${p}-${globalThis.crypto?.randomUUID?.() || `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`}`;", "  const uid = (p = \"x\") => `${p}-${LV.newId()}`;", { name: 'frontend uuid helper' });
     // vm form (tests only): keeps the original's `(() => { ... })();` shape so the upstream tests can inject their probes at the end
-    s = replaceAnchor(s, '(() => {\n  "use strict";\n  // ── 익명 커뮤니티 v2', vm ? '(() => {\n  "use strict";\n  const marinara = globalThis.marinara, LV = globalThis.LV || NULL_LV;\n  // ── 익명 커뮤니티 v2' : 'export function mountAnon(marinara, LV) {\n  "use strict";\n  // ── 익명 커뮤니티 v2', { name: 'iife open' });
+    s = replaceAnchor(s, '(() => {\n  "use strict";\n  // ── 익명 커뮤니티 v2', vm ? '(() => {\n  "use strict";\n  const marinara = globalThis.marinara, LV = { ...NULL_LV, ...globalThis.LV };\n  // ── 익명 커뮤니티 v2' : 'export function mountAnon(marinara, LV) {\n  "use strict";\n  // ── 익명 커뮤니티 v2', { name: 'iife open' });
     // the active chat comes from the host (ctx.getActiveChat), not from Marinara's localStorage key
     s = replaceAnchor(s, 'const v = localStorage.getItem("marinara-active-chat-id");', 'const v = LV.activeChatId();', { name: 'active chat id' });
     // the panel is attached where the shell says (document.body for the overlay), see src/frontend.js
@@ -109,5 +111,5 @@ export function patchAnon(source, { vm = false } = {}) {
     s = replaceAnchor(s, '    panel.hidden = !state.open;\n    if (!state.open) { panel.replaceChildren(); return; }', '    panel.hidden = !state.open;\n    LV.onOpen?.(state.open);\n    if (!state.open) { panel.replaceChildren(); return; }', { name: 'open state hook' });
     // return a handle instead of an immediately-invoked function
     s = replaceAnchor(s, '  else installDom();\n})();', vm ? '  else installDom();\n})();' : '  else installDom();\n  return { open: () => openApp(), close: () => closeApp(), dispose: cleanup, isOpen: () => state.open, refreshMaterial: () => lvSchedulePush(0) };\n}', { name: 'iife close' });
-    return vm ? `const NULL_LV = { activeChatId: () => "", mountHost() {}, onChat: () => () => {}, setRpMaterial: async () => {}, onRpMaterialUsed: () => () => {}, onUserMessage: () => () => {}, onOpen() {}, css: "" };\n${s}` : s;
+    return vm ? `let testId = 0;\nconst NULL_LV = { newId: () => "test-id-" + ++testId, activeChatId: () => "", mountHost() {}, onChat: () => () => {}, setRpMaterial: async () => {}, onRpMaterialUsed: () => () => {}, onUserMessage: () => () => {}, onOpen() {}, css: "" };\n${s}` : s;
 }

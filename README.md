@@ -1,5 +1,7 @@
 # 익명 커뮤니티 (Lumiverse) — `anon_community_lv`
 
+현재 버전: **1.0.5-lv.2-v1** — Lumiverse 1.3.0 프런트엔드 UUID 검사 대응. `ctx.uuid.v4()`를 우선 사용하고, API가 없는 1.2.5에서는 HTTP/LAN에서도 사용 가능한 `crypto.getRandomValues`로 RFC4122 v4를 만듭니다.
+
 > **비공식 개인 이식판 · 비공개 저장소 · 재배포 금지.** 원 공유글 기준 MIT, 개인용 비공개 포팅.
 
 > ### 기억 서재는 따로 갔습니다

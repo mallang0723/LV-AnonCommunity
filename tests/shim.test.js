@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { uid, responseLike, createLink, createFetch, createMarinara } from '../src/shim/marinara.js';
+import { responseLike, createLink, createFetch, createMarinara } from '../src/shim/marinara.js';
 import { fake } from './fake.js';
 import { start } from '../src/backend.js';
 
@@ -11,20 +11,6 @@ function bridge() {
     const ctx = { sendToBackend: m => setTimeout(() => f.frontendHandler(JSON.parse(JSON.stringify(m)), 'u1', 'sess'), 1), onBackendMessage: fn => { toFrontend = fn; return () => { toFrontend = null; }; } };
     return { f, ctx };
 }
-
-test('uid works on a plain-http origin (no randomUUID, no crypto at all) and is unique', () => {
-    const c = Object.getOwnPropertyDescriptor(globalThis, 'crypto');
-    try {
-        for (const fake of [{}, { getRandomValues: a => { for (let i = 0; i < a.length; i++) a[i] = (i * 37 + 11) & 255; return a; } }, undefined]) {
-            Object.defineProperty(globalThis, 'crypto', { value: fake, configurable: true, writable: true });
-            const ids = new Set(Array.from({ length: 50 }, () => uid()));
-            assert.equal(ids.size, fake?.getRandomValues ? 1 : 50, 'fixed random source gives one id, fallback gives distinct ones');
-            assert.ok([...ids].every(x => typeof x === 'string' && x.length >= 20));
-        }
-        Object.defineProperty(globalThis, 'crypto', { value: { randomUUID: () => 'x'.repeat(36) }, configurable: true, writable: true });
-        assert.equal(uid(), 'x'.repeat(36));
-    } finally { if (c) Object.defineProperty(globalThis, 'crypto', c); }
-});
 
 test('apiFetch: ok replies, errors with status, permission -> 403, never throws for backend errors', async () => {
     const { ctx } = bridge();

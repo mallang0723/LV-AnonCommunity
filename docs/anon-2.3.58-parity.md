@@ -1,5 +1,13 @@
 # 원작 2.3.56 → 2.3.58 변경 반영표 (원작 7984842) + 1.0.3-lv.1 리뷰어 조건 반영 + 1.0.2-lv.1 복원 두 건
 
+## 1.0.5-lv.2-v1: 프런트엔드 UUID 호환
+
+- 앵커 **`frontend uuid helper` 1개 추가** (`src/anon/patch.mjs`): 원본 `uid` 한 줄을 `${p}-${LV.newId()}`로 교체합니다. 게시글·댓글 등 기존 접두어와 모든 호출부는 유지합니다. 원본 파일과 SHA-256 핀은 그대로입니다.
+- `setup(ctx)`가 `LV.newId`에 ctx를 캡처하고, RPC 요청 ID도 같은 `src/shim/uuid.js`의 `newId(ctx)`를 사용합니다. 1.3.0에서는 `ctx.uuid.v4()`, API가 없는 1.2.5에서는 `crypto.getRandomValues`로 RFC4122 v4를 생성합니다. HTTP/LAN에서도 동작합니다.
+- 테스트용 vm에는 기본 ID 스텁을 제공하며, 전달된 `LV.newId`가 있으면 우선합니다. 배포 모듈에는 스텁이 포함되지 않습니다.
+- `tests/dist-frontend.test.js`는 모든 `dist/frontend*.js`의 직접·옵셔널·대괄호·구조 분해 UUID 접근을 검사합니다. 가드가 있어도 실패합니다.
+
+
 ## 1.0.3-lv.1: 리뷰어 검수 조건 반영 (관리자 결정 11-19 "권장대로")
 
 | 결정 | 내용 | 방식 |
