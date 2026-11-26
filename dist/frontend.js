@@ -1,4 +1,4 @@
-// anon_community_lv 1.0.5-lv.2-v1
+// anon_community_lv 1.0.5-lv.2
 // src/shim/uuid.js
 function newId(ctx) {
   if (typeof ctx?.uuid?.v4 === "function")

@@ -43,7 +43,7 @@ test('bundle UUID regression check catches host-blocked syntax', () => {
 test('release version agrees across manifests, README and rebuilt bundles', () => {
     const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
     const version = JSON.parse(read('package.json')).version;
-    assert.equal(version, '1.0.5-lv.2-v1');
+    assert.equal(version, '1.0.5-lv.2');
     assert.equal(JSON.parse(read('spindle.json')).version, version);
     for (const file of ['README.md', 'dist/frontend.js', 'dist/backend.js']) assert.ok(read(file).includes(version), file);
 });

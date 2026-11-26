@@ -1,4 +1,4 @@
-// anon_community_lv 1.0.5-lv.2-v1
+// anon_community_lv 1.0.5-lv.2
 // @bun
 // src/common/store.js
 var BROKEN_SUFFIX = ".broken-";
