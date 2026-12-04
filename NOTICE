@@ -1,7 +1,7 @@
 익명 커뮤니티 (Lumiverse) — 원저작물 고지 / Attribution notice
 
-원 공유글 기준 MIT, 개인용 비공개 포팅.
-(The original is shared as MIT on the community post where it was published. This is a personal, private port.)
+원 공유글 기준 MIT, 원작자 공개 허락을 받은 비공식 이식판.
+(The original is shared as MIT on the community post where it was published. This port is published with the original author's permission.)
 
 원작자 / Original author: tlsiddl
 
@@ -9,17 +9,16 @@
    Repository : https://github.com/tlsiddl/marinara-anon-community
    Commit     : 7984842c2cd74055285bf6fb7feee98f0b4e2975  (manifest 2.3.58)
    Used files : extension.js  sha256 ca476fe4e61a42a3848fea3e1579133631256667c77cc28307b166d83a06d517
-   이 저장소(GitHub)에는 LICENSE 파일이 없습니다. 원 공유글의 MIT 표기와 저장소 소유자(관리자)의 개인용·비공개 이식 승인에 따라
-   옮겼고, 재배포하지 않습니다. 공개 전환은 별도 결정입니다.
+   이 저장소(GitHub)에는 LICENSE 파일이 없습니다. 원 공유글의 MIT 표기와 원작자의 공개 허락에 따라 옮겨 공개합니다.
    The upstream GitHub repository has no LICENSE file. It was ported on the basis of the MIT notice in the original
-   community post and the repository owner's approval for a personal, private port. It is not redistributed.
+   community post and is published with the original author's permission.
 
 기억 서재(marinara-memory-module)는 이 저장소에서 분리됐습니다: https://github.com/mallang0723/marinara-memory-module
 (Memory library was split out of this repository into the repository above; nothing of it is included here any more.)
 
-이 저장소는 위 원작을 Lumiverse(Spindle) 확장으로 옮긴 비공식 개인 이식판입니다. 원작자, Lumiverse, Marinara 와 관계가 없고
+이 저장소는 위 원작을 Lumiverse(Spindle) 확장으로 옮긴 비공식 이식판입니다. 원작자, Lumiverse, Marinara 와 관계가 없고
 원작에 대한 소유권을 주장하지 않습니다. 원작에 대한 모든 권리는 원작자에게 있습니다.
-This is an unofficial personal port. It is not affiliated with or endorsed by the original author, Lumiverse or Marinara,
+This is an unofficial port. It is not affiliated with or endorsed by the original author, Lumiverse or Marinara,
 and makes no ownership claim over the original work.
 
 Note on permissions: the manifest does not request `embeddings` (that was a memory-library feature; this build has none).
